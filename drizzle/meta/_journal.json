@@ -43,6 +43,13 @@
       "when": 1796527504921,
       "tag": "0005_salty_paladin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796542698415,
+      "tag": "0006_keen_eddie_brock",
+      "breakpoints": true
     }
   ]
 }

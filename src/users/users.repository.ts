@@ -44,6 +44,7 @@ export class UsersRepository {
     email: string;
     passwordHash: string;
     displayName: string;
+    avatarUrl: string;
   }) {
     const [user] = await this.db
       .insert(users)
