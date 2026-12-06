@@ -4,14 +4,14 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service.js';
 import { updateProfileSchema, type UpdateProfile } from './users.schemas.js';
 
-@Controller('users/me')
+@Controller('users')
 @Can.Anyone()
 @ApiTags('Hồ sơ người dùng')
 @ApiBearerAuth()
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
-  @Get()
+  @Get('me')
   @ApiOperation({
     summary: 'Xem hồ sơ của tôi',
     description:
@@ -21,7 +21,7 @@ export class UsersController {
     return this.users.me();
   }
 
-  @Patch()
+  @Patch('me')
   @ApiOperation({
     summary: 'Cập nhật hồ sơ của tôi',
     description:

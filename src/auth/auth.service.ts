@@ -20,6 +20,8 @@ export class AuthService {
       const user = await this.users.create({
         email: input.email,
         displayName: input.email.split('@')[0],
+        avatarUrl:
+          'https://pub-0c6b55d55ad44a84b7b68a69d41e6896.r2.dev/default_avatar.png',
         passwordHash: await this.passwords.hash(input.password),
       });
       return {
@@ -66,6 +68,10 @@ export class AuthService {
 
   refresh(refreshToken: string) {
     return this.tokens.refresh(refreshToken);
+  }
+
+  signOut(userId: string) {
+    return this.tokens.revokeAll(userId);
   }
 
   private isUniqueViolation(error: unknown): boolean {

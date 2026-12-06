@@ -8,11 +8,18 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Public, RefreshTokenError } from '@nestjs/authentication';
+import {
+  Authenticate,
+  CurrentUser,
+  Public,
+  RefreshTokenError,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
+import type { AuthUser } from './auth.types.js';
 import {
   ACCESS_TOKEN_COOKIE,
   getRefreshTokenCookie,
@@ -122,6 +129,23 @@ export class AuthController {
       }
       throw error;
     }
+  }
+
+  @Post('sign-out')
+  @HttpCode(200)
+  @Authenticate()
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'Đăng xuất',
+    description: 'Thu hồi refresh token của tài khoản và xóa cookie xác thực.',
+  })
+  async signOut(
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.auth.signOut(user.id);
+    this.clearTokenCookies(response);
+    return { signedOut: true };
   }
 
   private setTokenCookies(
