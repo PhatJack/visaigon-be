@@ -9,6 +9,13 @@ export class RestaurantImagesService {
     @InjectDisk('photos') private readonly photos: StorageDisk,
   ) {}
 
+  async list(restaurantId: string) {
+    if (!(await this.images.publishedRestaurantExists(restaurantId))) {
+      throw new NotFoundException('Restaurant not found');
+    }
+    return this.images.listPublished(restaurantId);
+  }
+
   async add(restaurantId: string, file: StoredUpload) {
     try {
       if (!(await this.images.restaurantExists(restaurantId))) {

@@ -40,6 +40,16 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export class RestaurantImagesController {
   constructor(private readonly images: RestaurantImagesService) {}
 
+  @Public()
+  @Get(':restaurantId/images')
+  @ApiOperation({
+    summary: 'Lấy danh sách ảnh nhà hàng',
+    description: 'Trả về ảnh của nhà hàng đã xuất bản, ưu tiên ảnh bìa.',
+  })
+  list(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.images.list(restaurantId);
+  }
+
   @Post(':restaurantId/images')
   @Can(AdminPolicy, 'admin')
   @ApiBearerAuth()
