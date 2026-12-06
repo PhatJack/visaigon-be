@@ -1,12 +1,62 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { restaurants, reviews, users } from '../db/schema.js';
+import type { AdminReviewsQuery } from './reviews.schemas.js';
 
 @Injectable()
 export class ReviewsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async listAdmin({ page, limit, search, rating }: AdminReviewsQuery) {
+    const term = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+    const where = and(
+      search
+        ? or(
+            ilike(reviews.content, term),
+            ilike(users.displayName, term),
+            ilike(restaurants.name, term),
+          )
+        : undefined,
+      rating === 'all' ? undefined : eq(reviews.rating, Number(rating)),
+    );
+    const [items, [result]] = await Promise.all([
+      this.db
+        .select({
+          id: reviews.id,
+          userId: reviews.userId,
+          restaurantId: reviews.restaurantId,
+          displayName: users.displayName,
+          restaurantName: restaurants.name,
+          rating: reviews.rating,
+          content: reviews.content,
+          createdAt: reviews.createdAt,
+        })
+        .from(reviews)
+        .innerJoin(users, eq(reviews.userId, users.id))
+        .innerJoin(restaurants, eq(reviews.restaurantId, restaurants.id))
+        .where(where)
+        .orderBy(desc(reviews.createdAt), asc(reviews.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      this.db
+        .select({ total: count() })
+        .from(reviews)
+        .innerJoin(users, eq(reviews.userId, users.id))
+        .innerJoin(restaurants, eq(reviews.restaurantId, restaurants.id))
+        .where(where),
+    ]);
+    return { items, total: result?.total ?? 0 };
+  }
+
+  async deleteAdmin(id: string) {
+    const [review] = await this.db
+      .delete(reviews)
+      .where(eq(reviews.id, id))
+      .returning({ id: reviews.id });
+    return review ?? null;
+  }
 
   async restaurantIsPublished(restaurantId: string) {
     const [restaurant] = await this.db

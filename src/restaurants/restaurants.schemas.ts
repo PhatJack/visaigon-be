@@ -52,6 +52,11 @@ export const restaurantAdminListSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   after: z.uuid().optional(),
 });
+export const restaurantAdminPageSchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(200).default(''),
+  status: z.enum(['all', 'published', 'draft']).default('all'),
+});
+export type RestaurantAdminPageQuery = z.infer<typeof restaurantAdminPageSchema>;
 export type RestaurantAdminListQuery = z.infer<
   typeof restaurantAdminListSchema
 >;

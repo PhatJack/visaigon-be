@@ -1,12 +1,24 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, getTableColumns, gt, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, gt, ilike, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { restaurantImages, restaurants } from '../db/schema.js';
 
 @Injectable()
 export class RestaurantsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async listAdminPage(page: number, limit: number, search: string, status: 'all' | 'published' | 'draft') {
+    const conditions = [];
+    if (search) conditions.push(ilike(restaurants.name, `%${search.replace(/[\\%_]/g, '\\$&')}%`));
+    if (status !== 'all') conditions.push(eq(restaurants.isPublished, status === 'published'));
+    const where = and(...conditions);
+    const [items, [result]] = await Promise.all([
+      this.db.select(this.restaurantWithCoverImage()).from(restaurants).where(where).orderBy(asc(restaurants.id)).limit(limit).offset((page - 1) * limit),
+      this.db.select({ total: count() }).from(restaurants).where(where),
+    ]);
+    return { items, total: result?.total ?? 0 };
+  }
 
   list(limit: number, after?: string, publishedOnly = true) {
     const conditions = [];
@@ -111,5 +123,9 @@ export class RestaurantsRepository {
       .where(eq(restaurants.id, id))
       .returning({ id: restaurants.id });
     return restaurant ?? null;
+  }
+
+  listImageKeys(id: string) {
+    return this.db.select({ storageKey: restaurantImages.storageKey }).from(restaurantImages).where(eq(restaurantImages.restaurantId, id));
   }
 }

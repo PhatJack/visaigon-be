@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
+
+export const adminReviewsQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(200).default(''),
+  rating: z.enum(['all', '1', '2', '3', '4', '5']).default('all'),
+});
+export type AdminReviewsQuery = z.infer<typeof adminReviewsQuerySchema>;
 
 export const createReviewSchema = z.strictObject({
   rating: z.number().int().min(1).max(5),

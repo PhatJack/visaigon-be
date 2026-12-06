@@ -17,10 +17,12 @@ import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js'
 import {
   createRestaurantSchema,
   restaurantAdminListSchema,
+  restaurantAdminPageSchema,
   restaurantListSchema,
   updateRestaurantSchema,
   type CreateRestaurant,
   type RestaurantAdminListQuery,
+  type RestaurantAdminPageQuery,
   type UpdateRestaurant,
 } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -43,6 +45,14 @@ export class RestaurantsController {
     query: RestaurantAdminListQuery,
   ) {
     return this.restaurants.list(query, true);
+  }
+
+  @Get('admin/list')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Tìm kiếm danh sách nhà hàng quản trị' })
+  listAdminPage(@Query({ schema: restaurantAdminPageSchema }) query: RestaurantAdminPageQuery) {
+    return this.restaurants.listAdminPage(query);
   }
 
   @Get('admin/:id')
