@@ -1,12 +1,16 @@
 import {
   boolean,
+  check,
+  index,
   integer,
   numeric,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const restaurants = pgTable('restaurants', {
   id: uuid().defaultRandom().primaryKey(),
@@ -17,6 +21,7 @@ export const restaurants = pgTable('restaurants', {
   district: text(),
   minPrice: integer('min_price'),
   maxPrice: integer('max_price'),
+  menu: text(),
   latitude: numeric({ precision: 10, scale: 7 }),
   longitude: numeric({ precision: 10, scale: 7 }),
   phone: text(),
@@ -30,5 +35,128 @@ export const restaurants = pgTable('restaurants', {
     .defaultNow(),
 }).enableRLS();
 
+export const restaurantImages = pgTable(
+  'restaurant_images',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    imageUrl: text('image_url').notNull(),
+    altText: text('alt_text'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isCover: boolean('is_cover').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('restaurant_images_restaurant_id_idx').on(table.restaurantId),
+  ],
+).enableRLS();
+
+export const users = pgTable('users', {
+  id: uuid().defaultRandom().primaryKey(),
+  displayName: text('display_name').notNull(),
+  avatarUrl: text('avatar_url'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+}).enableRLS();
+
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    rating: integer().notNull(),
+    reviewerType: text('reviewer_type').notNull().default('local'),
+    content: text().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'reviews_rating_range_check',
+      sql`${table.rating} >= 1 and ${table.rating} <= 5`,
+    ),
+    check(
+      'reviews_reviewer_type_check',
+      sql`${table.reviewerType} in ('local', 'tourist')`,
+    ),
+    index('reviews_restaurant_created_at_idx').on(
+      table.restaurantId,
+      table.createdAt,
+    ),
+    index('reviews_user_id_idx').on(table.userId),
+  ],
+).enableRLS();
+
+export const restaurantFavourites = pgTable(
+  'restaurant_favourites',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('restaurant_favourites_user_restaurant_uq').on(
+      table.userId,
+      table.restaurantId,
+    ),
+    index('restaurant_favourites_restaurant_id_idx').on(table.restaurantId),
+  ],
+).enableRLS();
+
+export const restaurantTags = pgTable(
+  'restaurant_tags',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('restaurant_tags_restaurant_name_uq').on(
+      table.restaurantId,
+      table.name,
+    ),
+    index('restaurant_tags_name_idx').on(table.name),
+  ],
+).enableRLS();
+
 export type Restaurant = typeof restaurants.$inferSelect;
 export type NewRestaurant = typeof restaurants.$inferInsert;
+export type RestaurantImage = typeof restaurantImages.$inferSelect;
+export type NewRestaurantImage = typeof restaurantImages.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type Review = typeof reviews.$inferSelect;
+export type NewReview = typeof reviews.$inferInsert;
+export type RestaurantFavourite = typeof restaurantFavourites.$inferSelect;
+export type NewRestaurantFavourite = typeof restaurantFavourites.$inferInsert;
+export type RestaurantTag = typeof restaurantTags.$inferSelect;
+export type NewRestaurantTag = typeof restaurantTags.$inferInsert;

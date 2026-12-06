@@ -15,6 +15,20 @@
       "when": 1796520480042,
       "tag": "0001_bumpy_falcon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796521186022,
+      "tag": "0002_amusing_magus",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796521884883,
+      "tag": "0003_dashing_preak",
+      "breakpoints": true
     }
   ]
 }
