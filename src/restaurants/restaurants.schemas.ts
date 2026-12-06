@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
 
 const fields = {
   name: z.string().trim().min(1).max(200),
@@ -47,8 +48,12 @@ export const updateRestaurantSchema = createRestaurantSchema
   .refine((value) => Object.keys(value).length > 0, 'No fields to update');
 export type UpdateRestaurant = z.infer<typeof updateRestaurantSchema>;
 
-export const restaurantListSchema = z.strictObject({
+export const restaurantAdminListSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   after: z.uuid().optional(),
 });
-export type RestaurantListQuery = z.infer<typeof restaurantListSchema>;
+export type RestaurantAdminListQuery = z.infer<
+  typeof restaurantAdminListSchema
+>;
+
+export const restaurantListSchema = paginationQuerySchema;

@@ -13,12 +13,14 @@ import { Can } from '@nestjs/authorization';
 import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminPolicy } from '../auth/admin.policy.js';
+import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 import {
   createRestaurantSchema,
+  restaurantAdminListSchema,
   restaurantListSchema,
   updateRestaurantSchema,
   type CreateRestaurant,
-  type RestaurantListQuery,
+  type RestaurantAdminListQuery,
   type UpdateRestaurant,
 } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -37,7 +39,8 @@ export class RestaurantsController {
   })
   @Can(AdminPolicy, 'admin')
   listAdmin(
-    @Query({ schema: restaurantListSchema }) query: RestaurantListQuery,
+    @Query({ schema: restaurantAdminListSchema })
+    query: RestaurantAdminListQuery,
   ) {
     return this.restaurants.list(query, true);
   }
@@ -59,17 +62,18 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Lấy danh sách nhà hàng công khai',
     description:
-      'Trả về các nhà hàng đã xuất bản; hỗ trợ các bộ lọc và phân trang được khai báo trong query.',
+      'Trả về các nhà hàng đã xuất bản cùng URL ảnh bìa coverImageUrl; ảnh bìa được chọn từ ảnh đánh dấu isCover hoặc ảnh đầu tiên theo thứ tự. Hỗ trợ page (mặc định 1) và limit (mặc định 10, tối đa 100); response gồm items và meta.',
   })
-  list(@Query({ schema: restaurantListSchema }) query: RestaurantListQuery) {
-    return this.restaurants.list(query);
+  list(@Query({ schema: restaurantListSchema }) query: PaginationQueryDto) {
+    return this.restaurants.listPaginated(query);
   }
 
   @Public()
   @Get(':slug')
   @ApiOperation({
     summary: 'Lấy chi tiết nhà hàng',
-    description: 'Trả về thông tin nhà hàng đã xuất bản theo slug.',
+    description:
+      'Trả về thông tin nhà hàng đã xuất bản theo slug, bao gồm URL ảnh bìa coverImageUrl.',
   })
   findBySlug(@Param('slug') slug: string) {
     return this.restaurants.findBySlug(slug);

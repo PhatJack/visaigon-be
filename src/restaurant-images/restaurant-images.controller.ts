@@ -30,6 +30,7 @@ import {
 import type { Request, Response } from 'express';
 import { AdminPolicy } from '../auth/admin.policy.js';
 import { RestaurantImagesService } from './restaurant-images.service.js';
+import { SkipResponseEnvelope } from '../common/response/response-envelope.interceptor.js';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -86,6 +87,7 @@ export class RestaurantImagesController {
 @Public()
 @Controller('photos')
 @ApiTags('Ảnh nhà hàng')
+@SkipResponseEnvelope()
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
 

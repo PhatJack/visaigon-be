@@ -1,8 +1,8 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, gt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { restaurants } from '../db/schema.js';
+import { restaurantImages, restaurants } from '../db/schema.js';
 
 @Injectable()
 export class RestaurantsRepository {
@@ -13,16 +13,35 @@ export class RestaurantsRepository {
     if (publishedOnly) conditions.push(eq(restaurants.isPublished, true));
     if (after) conditions.push(gt(restaurants.id, after));
     return this.db
-      .select()
+      .select(this.restaurantWithCoverImage())
       .from(restaurants)
       .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(asc(restaurants.id))
       .limit(limit);
   }
 
+  async listPaginated(page: number, limit: number) {
+    const conditions = [eq(restaurants.isPublished, true)];
+    const where = and(...conditions);
+    const offset = (page - 1) * limit;
+
+    const [items, [countResult]] = await Promise.all([
+      this.db
+        .select(this.restaurantWithCoverImage())
+        .from(restaurants)
+        .where(where)
+        .orderBy(asc(restaurants.id))
+        .limit(limit)
+        .offset(offset),
+      this.db.select({ total: count() }).from(restaurants).where(where),
+    ]);
+
+    return { items, total: countResult?.total ?? 0 };
+  }
+
   async findBySlug(slug: string, publishedOnly = true) {
     const [restaurant] = await this.db
-      .select()
+      .select(this.restaurantWithCoverImage())
       .from(restaurants)
       .where(
         and(
@@ -45,11 +64,28 @@ export class RestaurantsRepository {
 
   async findAdminById(id: string) {
     const [restaurant] = await this.db
-      .select()
+      .select(this.restaurantWithCoverImage())
       .from(restaurants)
       .where(eq(restaurants.id, id))
       .limit(1);
     return restaurant ?? null;
+  }
+
+  private restaurantWithCoverImage() {
+    return {
+      ...getTableColumns(restaurants),
+      coverImageUrl: sql<string | null>`(
+        select ${restaurantImages.imageUrl}
+        from ${restaurantImages}
+        where ${restaurantImages.restaurantId} = ${restaurants.id}
+        order by
+          ${restaurantImages.isCover} desc,
+          ${restaurantImages.sortOrder} asc,
+          ${restaurantImages.createdAt} asc,
+          ${restaurantImages.id} asc
+        limit 1
+      )`,
+    };
   }
 
   async create(values: typeof restaurants.$inferInsert) {

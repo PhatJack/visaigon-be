@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
@@ -17,6 +18,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
 import { TagsModule } from './tags/tags.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { ResponseEnvelopeInterceptor } from './common/response/response-envelope.interceptor.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -71,6 +73,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
+  ],
 })
 export class AppModule {}

@@ -3,10 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
+import { createPaginatedResponse } from '../common/pagination/pagination.utils.js';
+import type { PaginatedResponse } from '../common/pagination/pagination.types.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
+import type { RestaurantWithCoverImage } from './restaurants.types.js';
 import type {
   CreateRestaurant,
-  RestaurantListQuery,
+  RestaurantAdminListQuery,
   UpdateRestaurant,
 } from './restaurants.schemas.js';
 
@@ -14,8 +18,18 @@ import type {
 export class RestaurantsService {
   constructor(private readonly restaurants: RestaurantsRepository) {}
 
-  list(query: RestaurantListQuery, admin = false) {
+  list(query: RestaurantAdminListQuery, admin = false) {
     return this.restaurants.list(query.limit, query.after, !admin);
+  }
+
+  async listPaginated(
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<RestaurantWithCoverImage>> {
+    const { items, total } = await this.restaurants.listPaginated(
+      query.page,
+      query.limit,
+    );
+    return createPaginatedResponse(items, query.page, query.limit, total);
   }
 
   async findBySlug(slug: string, admin = false) {
