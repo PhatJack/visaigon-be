@@ -31,6 +31,14 @@
 $ pnpm install
 ```
 
+## Restaurant image storage
+
+Image uploads use NestJS `@nestjs/storage` and Cloudflare R2 by default, so images are not stored on the BE machine. Set `STORAGE_DRIVER=local` only if you explicitly want local disk storage. Development objects use the `visaigon-local/` prefix; production objects use `visaigon-prod/`. The upload accepts JPEG, PNG, or WebP files up to 5 MiB and records the URL and object key in `restaurant_images`.
+
+For R2, set `R2_ENDPOINT` to `https://<account-id>.r2.cloudflarestorage.com`, then provide `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_PUBLIC_URL` in the backend environment. `R2_PUBLIC_URL` must be a public R2 bucket URL or a configured custom domain. Keep R2 credentials and `IMAGE_UPLOAD_TOKEN` on the server; do not expose them in frontend environment variables.
+
+The upload endpoint is `POST /restaurants/:restaurantId/images`. Send a multipart form field named `image` and the `x-image-upload-token` header. After updating the database schema, apply pending migrations with `pnpm db:migrate`.
+
 ## Compile and run the project
 
 ```bash

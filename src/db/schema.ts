@@ -42,6 +42,7 @@ export const restaurantImages = pgTable(
     restaurantId: uuid('restaurant_id')
       .notNull()
       .references(() => restaurants.id, { onDelete: 'cascade' }),
+    storageKey: text('storage_key'),
     imageUrl: text('image_url').notNull(),
     altText: text('alt_text'),
     sortOrder: integer('sort_order').notNull().default(0),

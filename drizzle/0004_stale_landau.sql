@@ -1,0 +1,1 @@
+ALTER TABLE "restaurant_images" ADD COLUMN "storage_key" text;
