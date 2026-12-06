@@ -14,13 +14,25 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
+export const wards = pgTable('wards', {
+  id: uuid().defaultRandom().primaryKey(),
+  code: text().notNull().unique(),
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  fullName: text('full_name').notNull(),
+  type: text().$type<'WARD' | 'COMMUNE' | 'SPECIAL_ZONE'>().notNull(),
+  typeLabel: text('type_label').notNull(),
+}).enableRLS();
+
 export const restaurants = pgTable('restaurants', {
   id: uuid().defaultRandom().primaryKey(),
   name: text().notNull(),
   slug: text().notNull().unique(),
   description: text(),
   address: text().notNull(),
-  district: text(),
+  wardId: uuid('ward_id').references(() => wards.id, {
+    onDelete: 'set null',
+  }),
   minPrice: integer('min_price'),
   maxPrice: integer('max_price'),
   menu: text(),
@@ -193,7 +205,24 @@ export const restaurantTags = pgTable(
   ],
 ).enableRLS();
 
+export const restaurantAmenities = pgTable(
+  'restaurant_amenities',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    // Tên icon được lấy từ lucide-react dynamic icon, ví dụ: wifi, car, air-vent.
+    icon: text().notNull(),
+    label: text().notNull(),
+  },
+  (table) => [index('restaurant_amenities_restaurant_id_idx').on(table.restaurantId)],
+).enableRLS();
+
 export type Restaurant = typeof restaurants.$inferSelect;
+export type RestaurantAmenity = typeof restaurantAmenities.$inferSelect;
+export type NewRestaurantAmenity = typeof restaurantAmenities.$inferInsert;
+export type Ward = typeof wards.$inferSelect;
 export type NewRestaurant = typeof restaurants.$inferInsert;
 export type RestaurantImage = typeof restaurantImages.$inferSelect;
 export type NewRestaurantImage = typeof restaurantImages.$inferInsert;

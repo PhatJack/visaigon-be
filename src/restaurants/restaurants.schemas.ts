@@ -11,7 +11,7 @@ const fields = {
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   description: z.string().max(5000).nullable(),
   address: z.string().trim().min(1).max(500),
-  district: z.string().max(150).nullable(),
+  wardId: z.uuid().nullable(),
   minPrice: z.number().int().nonnegative().nullable(),
   maxPrice: z.number().int().nonnegative().nullable(),
   menu: z.url().nullable(),
@@ -31,7 +31,7 @@ const fields = {
 export const createRestaurantSchema = z.strictObject({
   ...fields,
   description: fields.description.optional(),
-  district: fields.district.optional(),
+  wardId: fields.wardId.optional(),
   minPrice: fields.minPrice.optional(),
   maxPrice: fields.maxPrice.optional(),
   menu: fields.menu.optional(),
