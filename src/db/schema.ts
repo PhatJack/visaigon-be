@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   pgEnum,
@@ -73,6 +74,43 @@ export const users = pgTable('users', {
     .notNull()
     .defaultNow(),
 }).enableRLS();
+
+export const refreshTokenFamilies = pgTable(
+  'refresh_token_families',
+  {
+    id: text().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [index('refresh_token_families_user_id_idx').on(table.userId)],
+).enableRLS();
+
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: text().primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => refreshTokenFamilies.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    familyExpiresAt: timestamp('family_expires_at', {
+      withTimezone: true,
+    }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    claims: jsonb().$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    index('refresh_tokens_family_id_idx').on(table.familyId),
+    index('refresh_tokens_user_id_idx').on(table.userId),
+  ],
+).enableRLS();
 
 export const reviews = pgTable(
   'reviews',

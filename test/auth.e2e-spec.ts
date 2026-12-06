@@ -1,16 +1,25 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { createHmac } from 'node:crypto';
-import { AuthenticationModule, PasswordHasher } from '@nestjs/authentication';
+import { ConfigModule } from '@nestjs/config';
+import { ApiExceptionFilter } from '../src/common/response/api-exception.filter.js';
+import {
+  AuthenticationModule,
+  AuthenticationStorage,
+  InMemoryRefreshTokenStore,
+  PasswordHasher,
+} from '@nestjs/authentication';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AuthModule } from '../src/auth/auth.module.js';
+import { DrizzleRefreshTokenStore } from '../src/auth/drizzle-refresh-token.store.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 
 describe('Auth flow (e2e)', () => {
   let app: INestApplication<App>;
   let hasher: PasswordHasher;
+  const refreshTokenStore = new InMemoryRefreshTokenStore();
   const records = new Map<string, Record<string, unknown>>();
   const users = {
     async create(input: {
@@ -52,14 +61,19 @@ describe('Auth flow (e2e)', () => {
     hasher = new PasswordHasher({ logN: 10 });
     const module = await Test.createTestingModule({
       imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ REFRESH_TOKEN_TTL_MS: '2592000000' })],
+        }),
         AuthenticationModule.forRoot({
           accessToken: {
             key: 'visaigon-e2e-secret-with-at-least-32-bytes',
-            ttl: '15m',
+            ttl: '7d',
             issuer: 'visaigon-be',
             audience: 'visaigon-fe',
           },
-          refreshToken: false,
+          refreshToken: { ttl: '30d', absoluteTtl: '30d' },
         }),
         AuthModule,
       ],
@@ -68,9 +82,15 @@ describe('Auth flow (e2e)', () => {
       .useValue(users)
       .overrideProvider(PasswordHasher)
       .useValue(hasher)
+      .overrideProvider(DrizzleRefreshTokenStore)
+      .useValue(refreshTokenStore)
       .compile();
 
+    module
+      .get(AuthenticationStorage)
+      .registerSource({ refreshTokens: refreshTokenStore });
     app = module.createNestApplication();
+    app.useGlobalFilters(new ApiExceptionFilter());
     app.useGlobalPipes(new StandardSchemaValidationPipe());
     await app.init();
   });
@@ -79,7 +99,7 @@ describe('Auth flow (e2e)', () => {
     await app.close();
   });
 
-  it('registers, signs in, and uses the bearer token on a protected route', async () => {
+  it('registers, signs in, and uses the HttpOnly cookie on a protected route', async () => {
     await request(app.getHttpServer())
       .post('/auth/register')
       .send({
@@ -91,13 +111,43 @@ describe('Auth flow (e2e)', () => {
         expect(body.user.role).toBe('user');
         expect(body.user.displayName).toBe('reader');
         expect(body.user.passwordHash).toBeUndefined();
-        expect(body.accessToken).toBeTypeOf('string');
       });
 
     const signIn = await request(app.getHttpServer())
       .post('/auth/sign-in')
       .send({ email: 'reader@example.com', password: 'correct-horse-battery' })
       .expect(200);
+    const signInCookies = signIn.headers['set-cookie'] as string[];
+    const accessTokenCookie = signInCookies
+      .find((cookie) => cookie.startsWith('vsg_access_token='))
+      ?.split(';')[0];
+    const refreshTokenCookie = signInCookies
+      .find((cookie) => cookie.startsWith('vsg_refresh_token='))
+      ?.split(';')[0];
+    expect(accessTokenCookie).toBeTypeOf('string');
+    expect(refreshTokenCookie).toBeTypeOf('string');
+    expect(
+      signInCookies.find((cookie) => cookie.startsWith('vsg_access_token=')),
+    ).toContain('Max-Age=604800');
+    expect(
+      signInCookies.find((cookie) => cookie.startsWith('vsg_refresh_token=')),
+    ).toContain('Max-Age=2592000');
+    expect(signIn.body.accessToken).toBeUndefined();
+
+    const refreshed = await request(app.getHttpServer())
+      .post('/auth/refresh')
+      .set('Cookie', refreshTokenCookie!)
+      .expect(200)
+      .expect(({ body }) => expect(body.refreshed).toBe(true));
+    const refreshedCookies = refreshed.headers['set-cookie'] as string[];
+    const refreshedAccessCookie = refreshedCookies
+      .find((cookie) => cookie.startsWith('vsg_access_token='))
+      ?.split(';')[0];
+    const refreshedTokenCookie = refreshedCookies
+      .find((cookie) => cookie.startsWith('vsg_refresh_token='))
+      ?.split(';')[0];
+    expect(refreshedAccessCookie).toBeTypeOf('string');
+    expect(refreshedTokenCookie).toBeTypeOf('string');
 
     await request(app.getHttpServer()).get('/users/me').expect(401);
     await request(app.getHttpServer())
@@ -130,24 +180,47 @@ describe('Auth flow (e2e)', () => {
 
     await request(app.getHttpServer())
       .get('/users/me')
-      .set('Authorization', `Bearer ${signIn.body.accessToken}`)
+      .set('Cookie', accessTokenCookie!)
       .expect(200)
       .expect(({ body }) => {
         expect(body.email).toBe('reader@example.com');
         expect(body.passwordHash).toBeUndefined();
       });
 
+    await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Cookie', refreshedAccessCookie!)
+      .expect(200);
+
     const registered = records.get('reader@example.com')!;
     registered.role = 'admin';
     await request(app.getHttpServer())
       .get('/users/me')
-      .set('Authorization', `Bearer ${signIn.body.accessToken}`)
+      .set('Cookie', accessTokenCookie!)
       .expect(200)
       .expect(({ body }) => expect(body.role).toBe('admin'));
 
     await request(app.getHttpServer())
       .post('/auth/sign-in')
       .send({ email: 'reader@example.com', password: 'wrong-password' })
-      .expect(401);
+      .expect(401)
+      .expect(({ body }) => {
+        expect(body.code).toBe('AUTH_INVALID_CREDENTIALS');
+      });
+
+    await request(app.getHttpServer())
+      .post('/auth/refresh')
+      .set('Cookie', refreshTokenCookie!)
+      .expect(401)
+      .expect(({ body }) => {
+        expect(body.code).toBe('AUTH_REFRESH_TOKEN_REUSED');
+      });
+    await request(app.getHttpServer())
+      .post('/auth/refresh')
+      .set('Cookie', refreshedTokenCookie!)
+      .expect(401)
+      .expect(({ body }) => {
+        expect(body.code).toBe('AUTH_REFRESH_TOKEN_INVALID');
+      });
   });
 });

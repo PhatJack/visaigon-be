@@ -28,7 +28,10 @@ export class AuthService {
       };
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException('Email is already registered');
+        throw new ConflictException({
+          code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+          message: 'Email is already registered',
+        });
       }
       throw error;
     }
@@ -41,7 +44,10 @@ export class AuthService {
       found?.passwordHash,
     );
     if (!valid || !found) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException({
+        code: 'AUTH_INVALID_CREDENTIALS',
+        message: 'Invalid email or password',
+      });
     }
 
     if (found.passwordHash && this.passwords.needsRehash(found.passwordHash)) {
@@ -56,6 +62,10 @@ export class AuthService {
       user,
       ...(await this.tokens.issue(user.id, { method: 'password' })),
     };
+  }
+
+  refresh(refreshToken: string) {
+    return this.tokens.refresh(refreshToken);
   }
 
   private isUniqueViolation(error: unknown): boolean {
