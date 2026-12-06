@@ -1,0 +1,115 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { Can } from '@nestjs/authorization';
+import { Public } from '@nestjs/authentication';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AdminPolicy } from '../auth/admin.policy.js';
+import {
+  createRestaurantSchema,
+  restaurantListSchema,
+  updateRestaurantSchema,
+  type CreateRestaurant,
+  type RestaurantListQuery,
+  type UpdateRestaurant,
+} from './restaurants.schemas.js';
+import { RestaurantsService } from './restaurants.service.js';
+
+@Controller('restaurants')
+@ApiTags('Nhà hàng')
+export class RestaurantsController {
+  constructor(private readonly restaurants: RestaurantsService) {}
+
+  @Get('admin')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Lấy danh sách nhà hàng quản trị',
+    description:
+      'Dành cho admin; trả về danh sách nhà hàng bao gồm cả những nhà hàng chưa xuất bản và hỗ trợ các bộ lọc, phân trang.',
+  })
+  @Can(AdminPolicy, 'admin')
+  listAdmin(
+    @Query({ schema: restaurantListSchema }) query: RestaurantListQuery,
+  ) {
+    return this.restaurants.list(query, true);
+  }
+
+  @Get('admin/:id')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Lấy nhà hàng theo ID (quản trị)',
+    description:
+      'Dành cho admin; tra cứu nhà hàng theo UUID, kể cả nhà hàng chưa xuất bản.',
+  })
+  @Can(AdminPolicy, 'admin')
+  findAdminById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.restaurants.findAdminById(id);
+  }
+
+  @Public()
+  @Get()
+  @ApiOperation({
+    summary: 'Lấy danh sách nhà hàng công khai',
+    description:
+      'Trả về các nhà hàng đã xuất bản; hỗ trợ các bộ lọc và phân trang được khai báo trong query.',
+  })
+  list(@Query({ schema: restaurantListSchema }) query: RestaurantListQuery) {
+    return this.restaurants.list(query);
+  }
+
+  @Public()
+  @Get(':slug')
+  @ApiOperation({
+    summary: 'Lấy chi tiết nhà hàng',
+    description: 'Trả về thông tin nhà hàng đã xuất bản theo slug.',
+  })
+  findBySlug(@Param('slug') slug: string) {
+    return this.restaurants.findBySlug(slug);
+  }
+
+  @Post()
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Tạo nhà hàng',
+    description:
+      'Dành cho admin; tạo nhà hàng mới từ dữ liệu hợp lệ trong request body.',
+  })
+  @Can(AdminPolicy, 'admin')
+  create(@Body({ schema: createRestaurantSchema }) body: CreateRestaurant) {
+    return this.restaurants.create(body);
+  }
+
+  @Patch(':id')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cập nhật nhà hàng',
+    description:
+      'Dành cho admin; cập nhật thông tin hoặc trạng thái xuất bản của nhà hàng theo UUID.',
+  })
+  @Can(AdminPolicy, 'admin')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updateRestaurantSchema }) body: UpdateRestaurant,
+  ) {
+    return this.restaurants.update(id, body);
+  }
+
+  @Delete(':id')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Xóa nhà hàng',
+    description: 'Dành cho admin; xóa nhà hàng theo UUID.',
+  })
+  @Can(AdminPolicy, 'admin')
+  delete(@Param('id', ParseUUIDPipe) id: string) {
+    return this.restaurants.delete(id);
+  }
+}

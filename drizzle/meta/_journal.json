@@ -36,6 +36,13 @@
       "when": 1796523419757,
       "tag": "0004_stale_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796527504921,
+      "tag": "0005_salty_paladin",
+      "breakpoints": true
     }
   ]
 }

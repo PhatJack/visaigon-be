@@ -1,0 +1,12 @@
+import { Module } from '@nestjs/common';
+import { AdminPolicyModule } from '../auth/admin-policy.module.js';
+import { TagsController } from './tags.controller.js';
+import { TagsRepository } from './tags.repository.js';
+import { TagsService } from './tags.service.js';
+
+@Module({
+  imports: [AdminPolicyModule],
+  controllers: [TagsController],
+  providers: [TagsRepository, TagsService],
+})
+export class TagsModule {}

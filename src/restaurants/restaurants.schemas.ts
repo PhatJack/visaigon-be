@@ -1,0 +1,54 @@
+import { z } from 'zod';
+
+const fields = {
+  name: z.string().trim().min(1).max(200),
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(220)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description: z.string().max(5000).nullable(),
+  address: z.string().trim().min(1).max(500),
+  district: z.string().max(150).nullable(),
+  minPrice: z.number().int().nonnegative().nullable(),
+  maxPrice: z.number().int().nonnegative().nullable(),
+  menu: z.url().nullable(),
+  latitude: z
+    .string()
+    .regex(/^-?\d{1,3}(\.\d{1,7})?$/)
+    .nullable(),
+  longitude: z
+    .string()
+    .regex(/^-?\d{1,3}(\.\d{1,7})?$/)
+    .nullable(),
+  phone: z.string().max(50).nullable(),
+  website: z.url().nullable(),
+  isPublished: z.boolean(),
+};
+
+export const createRestaurantSchema = z.strictObject({
+  ...fields,
+  description: fields.description.optional(),
+  district: fields.district.optional(),
+  minPrice: fields.minPrice.optional(),
+  maxPrice: fields.maxPrice.optional(),
+  menu: fields.menu.optional(),
+  latitude: fields.latitude.optional(),
+  longitude: fields.longitude.optional(),
+  phone: fields.phone.optional(),
+  website: fields.website.optional(),
+  isPublished: fields.isPublished.optional(),
+});
+export type CreateRestaurant = z.infer<typeof createRestaurantSchema>;
+
+export const updateRestaurantSchema = createRestaurantSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'No fields to update');
+export type UpdateRestaurant = z.infer<typeof updateRestaurantSchema>;
+
+export const restaurantListSchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  after: z.uuid().optional(),
+});
+export type RestaurantListQuery = z.infer<typeof restaurantListSchema>;

@@ -1,0 +1,78 @@
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { Injectable } from '@nestjs/common';
+import { and, asc, eq } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { restaurantFavourites, restaurants } from '../db/schema.js';
+
+@Injectable()
+export class FavouritesRepository {
+  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async restaurantExists(restaurantId: string) {
+    const [restaurant] = await this.db
+      .select({ id: restaurants.id })
+      .from(restaurants)
+      .where(
+        and(
+          eq(restaurants.id, restaurantId),
+          eq(restaurants.isPublished, true),
+        ),
+      )
+      .limit(1);
+    return !!restaurant;
+  }
+
+  list(userId: string) {
+    return this.db
+      .select({
+        id: restaurantFavourites.id,
+        createdAt: restaurantFavourites.createdAt,
+        restaurant: restaurants,
+      })
+      .from(restaurantFavourites)
+      .innerJoin(
+        restaurants,
+        eq(restaurantFavourites.restaurantId, restaurants.id),
+      )
+      .where(
+        and(
+          eq(restaurantFavourites.userId, userId),
+          eq(restaurants.isPublished, true),
+        ),
+      )
+      .orderBy(asc(restaurantFavourites.createdAt));
+  }
+
+  async add(userId: string, restaurantId: string) {
+    const [item] = await this.db
+      .insert(restaurantFavourites)
+      .values({ userId, restaurantId })
+      .onConflictDoNothing()
+      .returning();
+    if (item) return item;
+    const [existing] = await this.db
+      .select()
+      .from(restaurantFavourites)
+      .where(
+        and(
+          eq(restaurantFavourites.userId, userId),
+          eq(restaurantFavourites.restaurantId, restaurantId),
+        ),
+      )
+      .limit(1);
+    return existing ?? null;
+  }
+
+  async remove(userId: string, restaurantId: string) {
+    const [item] = await this.db
+      .delete(restaurantFavourites)
+      .where(
+        and(
+          eq(restaurantFavourites.userId, userId),
+          eq(restaurantFavourites.restaurantId, restaurantId),
+        ),
+      )
+      .returning({ id: restaurantFavourites.id });
+    return item ?? null;
+  }
+}

@@ -5,6 +5,7 @@ import {
   integer,
   numeric,
   pgTable,
+  pgEnum,
   text,
   timestamp,
   uniqueIndex,
@@ -56,10 +57,15 @@ export const restaurantImages = pgTable(
   ],
 ).enableRLS();
 
+export const userRole = pgEnum('user_role', ['user', 'admin']);
+
 export const users = pgTable('users', {
   id: uuid().defaultRandom().primaryKey(),
+  email: text().notNull().unique(),
+  passwordHash: text('password_hash'),
   displayName: text('display_name').notNull(),
   avatarUrl: text('avatar_url'),
+  role: userRole().notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

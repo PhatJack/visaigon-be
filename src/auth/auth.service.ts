@@ -1,0 +1,69 @@
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { PasswordHasher, TokenService } from '@nestjs/authentication';
+import { UsersRepository } from '../users/users.repository.js';
+import type { RegisterInput } from './auth.schemas.js';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly users: UsersRepository,
+    private readonly passwords: PasswordHasher,
+    private readonly tokens: TokenService,
+  ) {}
+
+  async register(input: RegisterInput) {
+    try {
+      const user = await this.users.create({
+        email: input.email,
+        displayName: input.email.split('@')[0],
+        passwordHash: await this.passwords.hash(input.password),
+      });
+      return {
+        user,
+        ...(await this.tokens.issue(user.id, { method: 'password' })),
+      };
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new ConflictException('Email is already registered');
+      }
+      throw error;
+    }
+  }
+
+  async signIn(input: { email: string; password: string }) {
+    const found = await this.users.findCredentials(input.email);
+    const valid = await this.passwords.verify(
+      input.password,
+      found?.passwordHash,
+    );
+    if (!valid || !found) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (found.passwordHash && this.passwords.needsRehash(found.passwordHash)) {
+      await this.users.updatePasswordHash(
+        found.id,
+        await this.passwords.hash(input.password),
+      );
+    }
+
+    const { passwordHash: _passwordHash, ...user } = found;
+    return {
+      user,
+      ...(await this.tokens.issue(user.id, { method: 'password' })),
+    };
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    let current: unknown = error;
+    while (current && typeof current === 'object') {
+      if ('code' in current && current.code === '23505') return true;
+      current = 'cause' in current ? current.cause : undefined;
+    }
+    return false;
+  }
+}

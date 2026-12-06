@@ -3,11 +3,13 @@ import {
   LocalPhotosController,
   RestaurantImagesController,
 } from './restaurant-images.controller.js';
-import { ImageUploadGuard } from './image-upload.guard.js';
 import { RestaurantImagesService } from './restaurant-images.service.js';
+import { RestaurantImagesRepository } from './restaurant-images.repository.js';
+import { AdminPolicyModule } from '../auth/admin-policy.module.js';
 
 @Module({
   controllers: [RestaurantImagesController, LocalPhotosController],
-  providers: [ImageUploadGuard, RestaurantImagesService],
+  imports: [AdminPolicyModule],
+  providers: [RestaurantImagesService, RestaurantImagesRepository],
 })
 export class RestaurantImagesModule {}

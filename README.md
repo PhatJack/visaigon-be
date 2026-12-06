@@ -35,9 +35,18 @@ $ pnpm install
 
 Image uploads use NestJS `@nestjs/storage` and Cloudflare R2 by default, so images are not stored on the BE machine. Set `STORAGE_DRIVER=local` only if you explicitly want local disk storage. Development objects use the `visaigon-local/` prefix; production objects use `visaigon-prod/`. The upload accepts JPEG, PNG, or WebP files up to 5 MiB and records the URL and object key in `restaurant_images`.
 
-For R2, set `R2_ENDPOINT` to `https://<account-id>.r2.cloudflarestorage.com`, then provide `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_PUBLIC_URL` in the backend environment. `R2_PUBLIC_URL` must be a public R2 bucket URL or a configured custom domain. Keep R2 credentials and `IMAGE_UPLOAD_TOKEN` on the server; do not expose them in frontend environment variables.
+For R2, set `R2_ENDPOINT` to `https://<account-id>.r2.cloudflarestorage.com`, then provide `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_PUBLIC_URL` in the backend environment. `R2_PUBLIC_URL` must be a public R2 bucket URL or a configured custom domain. Keep R2 credentials and `JWT_SECRET` on the server; do not expose them in frontend environment variables.
 
-The upload endpoint is `POST /restaurants/:restaurantId/images`. Send a multipart form field named `image` and the `x-image-upload-token` header. After updating the database schema, apply pending migrations with `pnpm db:migrate`.
+The upload endpoint is `POST /restaurants/:restaurantId/images`. Send a multipart form field named `image` and an admin bearer token. Generate a JWT secret of at least 32 random bytes, for example with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+
+### API authentication and modules
+
+- `POST /auth/register` accepts `email` and `password`, derives `displayName` from the email local part (for example, `jack@gmail.com` becomes `jack`), creates a `user` account, and returns a short-lived bearer access token; `POST /auth/sign-in` returns the same token shape.
+- Send protected requests with `Authorization: Bearer <accessToken>`. Access tokens expire after 15 minutes; sign in again to get a new one.
+- Promote the first admin manually after registration: `UPDATE users SET role = 'admin' WHERE email = 'your-admin-email';`.
+- Sign-in is limited to 5 attempts per minute and registration to 3 per minute per IP; API requests are limited to 100 per minute per user or IP. Counters are process-local, so multiple production instances need shared throttler storage.
+- Public routes include `GET /restaurants`, `GET /restaurants/:slug`, `GET /restaurants/:restaurantId/reviews`, and `GET /restaurants/:restaurantId/tags`. Admin routes manage restaurant records, tags, and image uploads. Users manage `/users/me`, their own reviews, and `/users/me/favourites`.
+- Review and apply the pending schema migration with `pnpm db:migrate`. Existing users receive a generated `legacy-<uuid>@invalid.local` email and no password hash, so they cannot sign in until provisioned separately.
 
 ## Compile and run the project
 

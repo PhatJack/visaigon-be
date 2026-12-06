@@ -1,43 +1,26 @@
-import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDisk, StorageDisk, type StoredUpload } from '@nestjs/storage';
-import { eq } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { restaurantImages, restaurants } from '../db/schema.js';
+import { RestaurantImagesRepository } from './restaurant-images.repository.js';
 
 @Injectable()
 export class RestaurantImagesService {
   constructor(
-    @InjectDrizzle() private readonly db: NodePgDatabase,
+    private readonly images: RestaurantImagesRepository,
     @InjectDisk('photos') private readonly photos: StorageDisk,
   ) {}
 
   async add(restaurantId: string, file: StoredUpload) {
     try {
-      const [restaurant] = await this.db
-        .select({ id: restaurants.id })
-        .from(restaurants)
-        .where(eq(restaurants.id, restaurantId))
-        .limit(1);
-
-      if (!restaurant) {
+      if (!(await this.images.restaurantExists(restaurantId))) {
         throw new NotFoundException('Restaurant not found');
       }
 
-      const [image] = await this.db
-        .insert(restaurantImages)
-        .values({
-          restaurantId,
-          storageKey: file.key,
-          imageUrl: this.photos.url(file.key),
-          isCover: false,
-        })
-        .returning({
-          id: restaurantImages.id,
-          restaurantId: restaurantImages.restaurantId,
-          imageUrl: restaurantImages.imageUrl,
-          createdAt: restaurantImages.createdAt,
-        });
+      const image = await this.images.create({
+        restaurantId,
+        storageKey: file.key,
+        imageUrl: this.photos.url(file.key),
+        isCover: false,
+      });
 
       return { ...image, contentType: file.contentType };
     } catch (error) {

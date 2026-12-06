@@ -8,10 +8,18 @@ import {
   Req,
   Res,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Can } from '@nestjs/authorization';
+import { Public } from '@nestjs/authentication';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   InjectDisk,
   serveFile,
@@ -20,18 +28,39 @@ import {
   type StoredUpload,
 } from '@nestjs/storage';
 import type { Request, Response } from 'express';
-import { ImageUploadGuard } from './image-upload.guard.js';
+import { AdminPolicy } from '../auth/admin.policy.js';
 import { RestaurantImagesService } from './restaurant-images.service.js';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Controller('restaurants')
+@ApiTags('Ảnh nhà hàng')
 export class RestaurantImagesController {
   constructor(private readonly images: RestaurantImagesService) {}
 
   @Post(':restaurantId/images')
-  @UseGuards(ImageUploadGuard)
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: {
+        image: {
+          type: 'string',
+          format: 'binary',
+          description: 'Ảnh JPEG, PNG hoặc WebP, tối đa 5 MB.',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Tải ảnh nhà hàng lên',
+    description:
+      'Dành cho admin; tải một ảnh JPEG, PNG hoặc WebP tối đa 5 MB lên R2 và lưu metadata ảnh cho nhà hàng.',
+  })
   @UseInterceptors(
     FileInterceptor('image', {
       storage: uploadToDisk({
@@ -54,11 +83,17 @@ export class RestaurantImagesController {
   }
 }
 
+@Public()
 @Controller('photos')
+@ApiTags('Ảnh nhà hàng')
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
 
   @Get(':key')
+  @ApiOperation({
+    summary: 'Xem ảnh theo khóa lưu trữ',
+    description: 'Trả về nội dung ảnh công khai từ kho lưu trữ bằng khóa ảnh.',
+  })
   serve(
     @Param('key') key: string,
     @Req() req: Request,
