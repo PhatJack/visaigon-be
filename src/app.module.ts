@@ -16,7 +16,7 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
-import { TagsModule } from './tags/tags.module.js';
+import { TagsModule } from './catalog/catalog.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ResponseEnvelopeInterceptor } from './common/response/response-envelope.interceptor.js';
 import { ApiExceptionFilter } from './common/response/api-exception.filter.js';

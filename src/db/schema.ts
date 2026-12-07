@@ -184,44 +184,54 @@ export const restaurantFavourites = pgTable(
   ],
 ).enableRLS();
 
-export const restaurantTags = pgTable(
-  'restaurant_tags',
+export const catalog = pgTable(
+  'catalog',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    type: text().$type<'TAG' | 'AMENITY'>().notNull(),
+    label: text().notNull(),
+    // Tên icon lấy từ lucide-react dynamic icon.
+    icon: text(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check('catalog_type_check', sql`${table.type} in ('TAG', 'AMENITY')`),
+    uniqueIndex('catalog_type_label_uq').on(table.type, table.label),
+  ],
+).enableRLS();
+
+export const restaurantCatalog = pgTable(
+  'restaurant_catalog',
   {
     id: uuid().defaultRandom().primaryKey(),
     restaurantId: uuid('restaurant_id')
       .notNull()
       .references(() => restaurants.id, { onDelete: 'cascade' }),
-    name: text().notNull(),
+    catalogId: uuid('catalog_id')
+      .notNull()
+      .references(() => catalog.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('restaurant_tags_restaurant_name_uq').on(
+    uniqueIndex('restaurant_catalog_restaurant_item_uq').on(
       table.restaurantId,
-      table.name,
+      table.catalogId,
     ),
-    index('restaurant_tags_name_idx').on(table.name),
+    index('restaurant_catalog_catalog_id_idx').on(table.catalogId),
   ],
 ).enableRLS();
 
-export const restaurantAmenities = pgTable(
-  'restaurant_amenities',
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    restaurantId: uuid('restaurant_id')
-      .notNull()
-      .references(() => restaurants.id, { onDelete: 'cascade' }),
-    // Tên icon được lấy từ lucide-react dynamic icon, ví dụ: wifi, car, air-vent.
-    icon: text().notNull(),
-    label: text().notNull(),
-  },
-  (table) => [index('restaurant_amenities_restaurant_id_idx').on(table.restaurantId)],
-).enableRLS();
-
 export type Restaurant = typeof restaurants.$inferSelect;
-export type RestaurantAmenity = typeof restaurantAmenities.$inferSelect;
-export type NewRestaurantAmenity = typeof restaurantAmenities.$inferInsert;
+export type Catalog = typeof catalog.$inferSelect;
+export type NewCatalog = typeof catalog.$inferInsert;
+export type RestaurantCatalog = typeof restaurantCatalog.$inferSelect;
 export type Ward = typeof wards.$inferSelect;
 export type NewRestaurant = typeof restaurants.$inferInsert;
 export type RestaurantImage = typeof restaurantImages.$inferSelect;
@@ -232,5 +242,3 @@ export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type RestaurantFavourite = typeof restaurantFavourites.$inferSelect;
 export type NewRestaurantFavourite = typeof restaurantFavourites.$inferInsert;
-export type RestaurantTag = typeof restaurantTags.$inferSelect;
-export type NewRestaurantTag = typeof restaurantTags.$inferInsert;

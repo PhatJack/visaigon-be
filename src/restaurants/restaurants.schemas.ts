@@ -28,7 +28,7 @@ const fields = {
   isPublished: z.boolean(),
 };
 
-export const createRestaurantSchema = z.strictObject({
+const restaurantFieldsSchema = z.strictObject({
   ...fields,
   description: fields.description.optional(),
   wardId: fields.wardId.optional(),
@@ -41,9 +41,19 @@ export const createRestaurantSchema = z.strictObject({
   website: fields.website.optional(),
   isPublished: fields.isPublished.optional(),
 });
+const catalogIds = z
+  .array(z.uuid())
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Catalog IDs must be unique',
+  );
+export const createRestaurantSchema = restaurantFieldsSchema.extend({
+  tagIds: catalogIds.optional(),
+  amenityIds: catalogIds.optional(),
+});
 export type CreateRestaurant = z.infer<typeof createRestaurantSchema>;
 
-export const updateRestaurantSchema = createRestaurantSchema
+export const updateRestaurantSchema = restaurantFieldsSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'No fields to update');
 export type UpdateRestaurant = z.infer<typeof updateRestaurantSchema>;
@@ -56,7 +66,9 @@ export const restaurantAdminPageSchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).default(''),
   status: z.enum(['all', 'published', 'draft']).default('all'),
 });
-export type RestaurantAdminPageQuery = z.infer<typeof restaurantAdminPageSchema>;
+export type RestaurantAdminPageQuery = z.infer<
+  typeof restaurantAdminPageSchema
+>;
 export type RestaurantAdminListQuery = z.infer<
   typeof restaurantAdminListSchema
 >;

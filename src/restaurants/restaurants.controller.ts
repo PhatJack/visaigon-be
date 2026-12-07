@@ -94,7 +94,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Tạo nhà hàng',
     description:
-      'Dành cho admin; tạo nhà hàng mới từ dữ liệu hợp lệ trong request body.',
+      'Dành cho admin; tạo nhà hàng cùng các tagIds và amenityIds tùy chọn. Các ID phải thuộc đúng loại trong danh mục.',
   })
   @Can(AdminPolicy, 'admin')
   create(@Body({ schema: createRestaurantSchema }) body: CreateRestaurant) {

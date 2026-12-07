@@ -1,20 +1,51 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, getTableColumns, gt, ilike, sql } from 'drizzle-orm';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  getTableColumns,
+  gt,
+  ilike,
+  inArray,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { restaurantImages, restaurants } from '../db/schema.js';
+import {
+  catalog,
+  restaurantCatalog,
+  restaurantImages,
+  restaurants,
+} from '../db/schema.js';
+import type { CreateRestaurant } from './restaurants.schemas.js';
 
 @Injectable()
 export class RestaurantsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
 
-  async listAdminPage(page: number, limit: number, search: string, status: 'all' | 'published' | 'draft') {
+  async listAdminPage(
+    page: number,
+    limit: number,
+    search: string,
+    status: 'all' | 'published' | 'draft',
+  ) {
     const conditions = [];
-    if (search) conditions.push(ilike(restaurants.name, `%${search.replace(/[\\%_]/g, '\\$&')}%`));
-    if (status !== 'all') conditions.push(eq(restaurants.isPublished, status === 'published'));
+    if (search)
+      conditions.push(
+        ilike(restaurants.name, `%${search.replace(/[\\%_]/g, '\\$&')}%`),
+      );
+    if (status !== 'all')
+      conditions.push(eq(restaurants.isPublished, status === 'published'));
     const where = and(...conditions);
     const [items, [result]] = await Promise.all([
-      this.db.select(this.restaurantWithCoverImage()).from(restaurants).where(where).orderBy(asc(restaurants.id)).limit(limit).offset((page - 1) * limit),
+      this.db
+        .select(this.restaurantWithCoverImage())
+        .from(restaurants)
+        .where(where)
+        .orderBy(asc(restaurants.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
       this.db.select({ total: count() }).from(restaurants).where(where),
     ]);
     return { items, total: result?.total ?? 0 };
@@ -100,12 +131,37 @@ export class RestaurantsRepository {
     };
   }
 
-  async create(values: typeof restaurants.$inferInsert) {
-    const [restaurant] = await this.db
-      .insert(restaurants)
-      .values(values)
-      .returning();
-    return restaurant;
+  async create({ tagIds = [], amenityIds = [], ...values }: CreateRestaurant) {
+    return this.db.transaction(async (tx) => {
+      const ids = [...tagIds, ...amenityIds];
+      if (ids.length) {
+        const found = await tx
+          .select({ id: catalog.id, type: catalog.type })
+          .from(catalog)
+          .where(inArray(catalog.id, ids))
+          .for('share');
+        const types = new Map(found.map((item) => [item.id, item.type]));
+        if (
+          tagIds.some((id) => types.get(id) !== 'TAG') ||
+          amenityIds.some((id) => types.get(id) !== 'AMENITY')
+        ) {
+          throw new BadRequestException('Invalid tag or amenity');
+        }
+      }
+      const [restaurant] = await tx
+        .insert(restaurants)
+        .values(values)
+        .returning();
+      if (ids.length) {
+        await tx.insert(restaurantCatalog).values(
+          ids.map((catalogId) => ({
+            restaurantId: restaurant.id,
+            catalogId,
+          })),
+        );
+      }
+      return restaurant;
+    });
   }
 
   async update(id: string, values: Partial<typeof restaurants.$inferInsert>) {
@@ -126,6 +182,9 @@ export class RestaurantsRepository {
   }
 
   listImageKeys(id: string) {
-    return this.db.select({ storageKey: restaurantImages.storageKey }).from(restaurantImages).where(eq(restaurantImages.restaurantId, id));
+    return this.db
+      .select({ storageKey: restaurantImages.storageKey })
+      .from(restaurantImages)
+      .where(eq(restaurantImages.restaurantId, id));
   }
 }
