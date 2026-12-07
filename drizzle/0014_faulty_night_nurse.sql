@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "restaurant_images_one_cover_per_restaurant" ON "restaurant_images" USING btree ("restaurant_id") WHERE "restaurant_images"."is_cover" = true;

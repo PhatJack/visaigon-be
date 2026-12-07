@@ -95,11 +95,9 @@ export class TagsRepository {
   listRestaurantTags(id: string, published: boolean) {
     return this.db
       .select({
-        id: restaurantCatalog.id,
         tagId: catalog.id,
         restaurantId: restaurantCatalog.restaurantId,
         name: catalog.label,
-        createdAt: restaurantCatalog.createdAt,
       })
       .from(restaurantCatalog)
       .innerJoin(catalog, eq(catalog.id, restaurantCatalog.catalogId))
@@ -119,7 +117,6 @@ export class TagsRepository {
   listRestaurantAmenities(id: string, published: boolean) {
     return this.db
       .select({
-        id: restaurantCatalog.id,
         amenityId: catalog.id,
         restaurantId: restaurantCatalog.restaurantId,
         label: catalog.label,

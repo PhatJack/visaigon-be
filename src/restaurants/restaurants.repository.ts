@@ -115,19 +115,21 @@ export class RestaurantsRepository {
   }
 
   private restaurantWithCoverImage() {
+    const coverImage = this.db
+      .select({ imageUrl: restaurantImages.imageUrl })
+      .from(restaurantImages)
+      .where(eq(restaurantImages.restaurantId, restaurants.id))
+      .orderBy(
+        sql`${restaurantImages.isCover} desc nulls last`,
+        asc(restaurantImages.sortOrder),
+        asc(restaurantImages.createdAt),
+        asc(restaurantImages.id),
+      )
+      .limit(1);
+
     return {
       ...getTableColumns(restaurants),
-      coverImageUrl: sql<string | null>`(
-        select ${restaurantImages.imageUrl}
-        from ${restaurantImages}
-        where ${restaurantImages.restaurantId} = ${restaurants.id}
-        order by
-          ${restaurantImages.isCover} desc,
-          ${restaurantImages.sortOrder} asc,
-          ${restaurantImages.createdAt} asc,
-          ${restaurantImages.id} asc
-        limit 1
-      )`,
+      coverImageUrl: sql<string | null>`(${coverImage})`,
     };
   }
 
