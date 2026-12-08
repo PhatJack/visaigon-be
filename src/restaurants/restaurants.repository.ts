@@ -19,7 +19,10 @@ import {
   restaurants,
   wards,
 } from '../db/schema.js';
-import type { CreateRestaurant } from './restaurants.schemas.js';
+import type {
+  CreateRestaurant,
+  UpdateRestaurant,
+} from './restaurants.schemas.js';
 
 @Injectable()
 export class RestaurantsRepository {
@@ -189,13 +192,61 @@ export class RestaurantsRepository {
     });
   }
 
-  async update(id: string, values: Partial<typeof restaurants.$inferInsert>) {
-    const [restaurant] = await this.db
-      .update(restaurants)
-      .set({ ...values, updatedAt: new Date() })
-      .where(eq(restaurants.id, id))
-      .returning();
-    return restaurant ?? null;
+  async update(
+    id: string,
+    { tagIds, amenityIds, ...values }: UpdateRestaurant,
+  ) {
+    return this.db.transaction(async (tx) => {
+      // Updating first locks the restaurant row until all catalog changes commit.
+      const [restaurant] = await tx
+        .update(restaurants)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(restaurants.id, id))
+        .returning();
+      if (!restaurant) return null;
+
+      const ids = [...(tagIds ?? []), ...(amenityIds ?? [])];
+      if (ids.length) {
+        const found = await tx
+          .select({ id: catalog.id, type: catalog.type })
+          .from(catalog)
+          .where(inArray(catalog.id, ids))
+          .for('share');
+        const types = new Map(found.map((item) => [item.id, item.type]));
+        if (
+          tagIds?.some((catalogId) => types.get(catalogId) !== 'TAG') ||
+          amenityIds?.some((catalogId) => types.get(catalogId) !== 'AMENITY')
+        ) {
+          throw new BadRequestException('Invalid tag or amenity');
+        }
+      }
+
+      const replacedTypes: ('TAG' | 'AMENITY')[] = [];
+      if (tagIds !== undefined) replacedTypes.push('TAG');
+      if (amenityIds !== undefined) replacedTypes.push('AMENITY');
+      if (replacedTypes.length) {
+        await tx
+          .delete(restaurantCatalog)
+          .where(
+            and(
+              eq(restaurantCatalog.restaurantId, id),
+              inArray(
+                restaurantCatalog.catalogId,
+                tx
+                  .select({ id: catalog.id })
+                  .from(catalog)
+                  .where(inArray(catalog.type, replacedTypes)),
+              ),
+            ),
+          );
+      }
+      if (ids.length) {
+        await tx
+          .insert(restaurantCatalog)
+          .values(ids.map((catalogId) => ({ restaurantId: id, catalogId })));
+      }
+      return restaurant;
+    });
   }
 
   async delete(id: string) {

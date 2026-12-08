@@ -13,6 +13,14 @@ type CatalogType = 'TAG' | 'AMENITY';
 @Injectable()
 export class TagsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  listRandomTags() {
+    return this.db
+      .select({ id: catalog.id, label: catalog.label, icon: catalog.icon })
+      .from(catalog)
+      .where(eq(catalog.type, 'TAG'))
+      .orderBy(sql`random()`)
+      .limit(6);
+  }
   private async list(type: CatalogType, { page, limit, search }: CatalogQuery) {
     const where = and(
       eq(catalog.type, type),

@@ -8,6 +8,9 @@ import type { CatalogQuery, TagInput, AmenityInput } from './catalog.schemas.js'
 @Injectable()
 export class TagsService {
   constructor(private readonly repo: TagsRepository) {}
+  listRandomTags() {
+    return this.repo.listRandomTags();
+  }
   async listTags(q: CatalogQuery) {
     const { items, total } = await this.repo.listTags(q);
     return {

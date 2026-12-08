@@ -26,6 +26,12 @@ import { TagsService } from './catalog.service.js';
 @ApiTags('Tags và tiện ích')
 export class TagsController {
   constructor(private readonly service: TagsService) {}
+  @Public()
+  @Get('tags/random')
+  @ApiOperation({ summary: 'Tối đa 6 tag ngẫu nhiên, kể cả tag chưa có quán ăn' })
+  listRandomTags() {
+    return this.service.listRandomTags();
+  }
   @Get('admin/tags')
   @Can(AdminPolicy, 'admin')
   @ApiBearerAuth()

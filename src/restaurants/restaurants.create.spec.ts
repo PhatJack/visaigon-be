@@ -16,13 +16,11 @@ describe('restaurant creation with catalog items', () => {
     const returning = vi.fn().mockResolvedValue([{ id: 'restaurant-id' }]);
     const insertRestaurant = vi.fn().mockReturnValue({ returning });
     const tx = {
-      select: vi
-        .fn()
-        .mockReturnValue({
-          from: () => ({
-            where: () => ({ for: vi.fn().mockResolvedValue(found) }),
-          }),
+      select: vi.fn().mockReturnValue({
+        from: () => ({
+          where: () => ({ for: vi.fn().mockResolvedValue(found) }),
         }),
+      }),
       insert: vi.fn((table: unknown) => ({
         values: table === restaurants ? insertRestaurant : links,
       })),
@@ -66,14 +64,21 @@ describe('restaurant creation with catalog items', () => {
     },
   );
 
-  it('keeps catalog arrays optional, rejects duplicates, and does not allow them on updates', () => {
+  it('keeps catalog arrays optional, rejects duplicates, and allows them on updates', () => {
     expect(createRestaurantSchema.safeParse(input).success).toBe(true);
     expect(
       createRestaurantSchema.safeParse({ ...input, tagIds: [tagId, tagId] })
         .success,
     ).toBe(false);
     expect(updateRestaurantSchema.safeParse({ tagIds: [tagId] }).success).toBe(
-      false,
+      true,
     );
+    expect(
+      updateRestaurantSchema.safeParse({ tagIds: [], amenityIds: [] }).success,
+    ).toBe(true);
+    expect(
+      updateRestaurantSchema.safeParse({ tagIds: [tagId, tagId] }).success,
+    ).toBe(false);
+    expect(updateRestaurantSchema.safeParse({}).success).toBe(false);
   });
 });

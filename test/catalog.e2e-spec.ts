@@ -61,6 +61,7 @@ describe('Catalog authorization', () => {
       .useValue({ findById: (id: string) => users.get(id) ?? null })
       .overrideProvider(TagsRepository)
       .useValue({
+        listRandomTags: () => [{ id: itemId, label: 'Nước dùng đậm', icon: 'Soup' }],
         listTags: () => ({ items: [{ id: itemId, label: 'test' }], total: 1 }),
         listAmenities: () => ({ items: [], total: 0 }),
         createTag: (data: object) => ({ id: itemId, ...data }),
@@ -82,6 +83,12 @@ describe('Catalog authorization', () => {
   });
   afterAll(async () => {
     await app.close();
+  });
+  it('allows anonymous access to random tags without restaurant links', async () => {
+    await request(app.getHttpServer())
+      .get('/tags/random')
+      .expect(200)
+      .expect([{ id: itemId, label: 'Nước dùng đậm', icon: 'Soup' }]);
   });
   it('requires admin for catalog reads and writes', async () => {
     await request(app.getHttpServer()).get('/admin/tags').expect(401);

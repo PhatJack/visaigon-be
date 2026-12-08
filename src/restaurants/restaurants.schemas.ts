@@ -53,7 +53,7 @@ export const createRestaurantSchema = restaurantFieldsSchema.extend({
 });
 export type CreateRestaurant = z.infer<typeof createRestaurantSchema>;
 
-export const updateRestaurantSchema = restaurantFieldsSchema
+export const updateRestaurantSchema = createRestaurantSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'No fields to update');
 export type UpdateRestaurant = z.infer<typeof updateRestaurantSchema>;
