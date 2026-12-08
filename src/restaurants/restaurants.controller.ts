@@ -79,6 +79,17 @@ export class RestaurantsController {
   }
 
   @Public()
+  @Get('wards/random')
+  @ApiOperation({
+    summary: 'Lấy ngẫu nhiên các phường có nhà hàng đã xuất bản',
+    description:
+      'Trả về tối đa 7 phường ngẫu nhiên có ít nhất một nhà hàng đã xuất bản, kèm số lượng nhà hàng.',
+  })
+  randomWardsWithRestaurants() {
+    return this.restaurants.listRandomWardsWithRestaurants();
+  }
+
+  @Public()
   @Get(':slug')
   @ApiOperation({
     summary: 'Lấy chi tiết nhà hàng',

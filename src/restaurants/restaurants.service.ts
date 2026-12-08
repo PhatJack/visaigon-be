@@ -39,6 +39,10 @@ export class RestaurantsService {
     return createPaginatedResponse(items, query.page, query.limit, total);
   }
 
+  listRandomWardsWithRestaurants() {
+    return this.restaurants.listRandomWardsWithRestaurants(7);
+  }
+
   async findBySlug(slug: string, admin = false) {
     const restaurant = await this.restaurants.findBySlug(slug, !admin);
     if (!restaurant) throw new NotFoundException('Restaurant not found');

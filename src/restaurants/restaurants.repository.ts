@@ -17,6 +17,7 @@ import {
   restaurantCatalog,
   restaurantImages,
   restaurants,
+  wards,
 } from '../db/schema.js';
 import type { CreateRestaurant } from './restaurants.schemas.js';
 
@@ -80,6 +81,28 @@ export class RestaurantsRepository {
     ]);
 
     return { items, total: countResult?.total ?? 0 };
+  }
+
+  listRandomWardsWithRestaurants(limit = 7) {
+    return this.db
+      .select({
+        id: wards.id,
+        name: wards.name,
+        fullName: wards.fullName,
+        typeLabel: wards.typeLabel,
+        restaurantCount: sql<number>`count(${restaurants.id})::int`,
+      })
+      .from(wards)
+      .innerJoin(
+        restaurants,
+        and(
+          eq(restaurants.wardId, wards.id),
+          eq(restaurants.isPublished, true),
+        ),
+      )
+      .groupBy(wards.id)
+      .orderBy(sql`random()`)
+      .limit(limit);
   }
 
   async findBySlug(slug: string, publishedOnly = true) {
