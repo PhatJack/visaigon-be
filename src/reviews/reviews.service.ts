@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { ReviewsRepository } from './reviews.repository.js';
-import type { CreateReview, UpdateReview } from './reviews.schemas.js';
+import type {
+  AdminReviewsQuery,
+  CreateReview,
+  UpdateReview,
+} from './reviews.schemas.js';
 
 @Injectable()
 export class ReviewsService {
@@ -9,6 +13,24 @@ export class ReviewsService {
     private readonly reviews: ReviewsRepository,
     private readonly context: AuthenticationContext,
   ) {}
+
+  async listAdmin(query: AdminReviewsQuery) {
+    const { items, total } = await this.reviews.listAdmin(query);
+    return {
+      items,
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  async deleteAdmin(id: string) {
+    if (!(await this.reviews.deleteAdmin(id)))
+      throw new NotFoundException('Review not found');
+  }
 
   list(restaurantId: string) {
     return this.reviews.listForRestaurant(restaurantId);

@@ -1,6 +1,7 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
+import type { AdminUsersQuery, UpdateUserRole } from './users.schemas.js';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { users } from '../db/schema.js';
 
@@ -17,6 +18,36 @@ const publicColumns = {
 @Injectable()
 export class UsersRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async listAdmin({ page, limit, search, role }: AdminUsersQuery) {
+    const term = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+    const where = and(
+      search
+        ? or(ilike(users.displayName, term), ilike(users.email, term))
+        : undefined,
+      role === 'all' ? undefined : eq(users.role, role),
+    );
+    const [items, [result]] = await Promise.all([
+      this.db
+        .select(publicColumns)
+        .from(users)
+        .where(where)
+        .orderBy(desc(users.createdAt), asc(users.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      this.db.select({ total: count() }).from(users).where(where),
+    ]);
+    return { items, total: result?.total ?? 0 };
+  }
+
+  async updateRole(id: string, role: UpdateUserRole['role']) {
+    const [user] = await this.db
+      .update(users)
+      .set({ role, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning(publicColumns);
+    return user ?? null;
+  }
 
   async findById(id: string) {
     const [user] = await this.db

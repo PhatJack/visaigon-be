@@ -14,6 +14,8 @@ export function createStorageOptions(
     const environment = config.get<string>('NODE_ENV', 'development');
     const prefix =
       environment === 'production' ? 'visaigon-prod/' : 'visaigon-local/';
+    const publicUrl = config.getOrThrow<string>('R2_PUBLIC_URL').replace(/\/+$/, '');
+    const publicPrefix = prefix.slice(0, -1);
 
     return {
       default: 'photos',
@@ -22,7 +24,9 @@ export function createStorageOptions(
           endpoint: config.getOrThrow<string>('R2_ENDPOINT'),
           region: 'auto',
           bucket: config.getOrThrow<string>('R2_BUCKET'),
-          publicUrl: config.getOrThrow<string>('R2_PUBLIC_URL'),
+          publicUrl: publicUrl.endsWith(`/${publicPrefix}`)
+            ? publicUrl
+            : `${publicUrl}/${publicPrefix}`,
           prefix,
           credentials: {
             accessKeyId: config.getOrThrow<string>('R2_ACCESS_KEY_ID'),

@@ -1,4 +1,5 @@
 import { RestaurantsRepository } from './restaurants.repository.js';
+import { drizzle } from 'drizzle-orm/node-postgres';
 
 function createQueryBuilder<T>(result: T, terminal: 'where' | 'offset') {
   const builder = {
@@ -21,13 +22,25 @@ function createQueryBuilder<T>(result: T, terminal: 'where' | 'offset') {
 }
 
 describe('RestaurantsRepository.listPaginated', () => {
+  it('builds a correlated cover image query with a stable fallback order', () => {
+    const repository = new RestaurantsRepository(drizzle.mock());
+    const { sql } = repository.list(10).toSQL();
+
+    expect(sql).toMatch(/"restaurant_images"\."restaurant_id" = "restaurants"\."id"/);
+    expect(sql).toMatch(/"is_cover" desc nulls last/i);
+    expect(sql).toMatch(/"sort_order" asc, "restaurant_images"\."created_at" asc, "restaurant_images"\."id" asc/i);
+    expect(sql).toMatch(/limit \$1\)/i);
+  });
+
   it('uses offset pagination and the same published filter for list and count', async () => {
     const items = [];
+    const coverQuery = createQueryBuilder([], 'offset');
     const listQuery = createQueryBuilder(items, 'offset');
     const countQuery = createQueryBuilder([{ total: 23 }], 'where');
     const db = {
       select: vi
         .fn()
+        .mockReturnValueOnce(coverQuery)
         .mockReturnValueOnce(listQuery)
         .mockReturnValueOnce(countQuery),
     };
