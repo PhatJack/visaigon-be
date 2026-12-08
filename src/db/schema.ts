@@ -7,12 +7,13 @@ import {
   numeric,
   pgTable,
   pgEnum,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 
 export const wards = pgTable('wards', {
   id: uuid().defaultRandom().primaryKey(),
@@ -66,7 +67,14 @@ export const restaurantImages = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index('restaurant_images_restaurant_id_idx').on(table.restaurantId),
+    index('restaurant_images_cover_lookup_idx').on(
+      table.restaurantId,
+      table.isCover.desc(),
+      table.sortOrder,
+    ),
+    uniqueIndex('restaurant_images_one_cover_per_restaurant')
+      .on(table.restaurantId)
+      .where(sql`${table.isCover} = true`),
   ],
 ).enableRLS();
 
@@ -164,7 +172,6 @@ export const reviews = pgTable(
 export const restaurantFavourites = pgTable(
   'restaurant_favourites',
   {
-    id: uuid().defaultRandom().primaryKey(),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -176,52 +183,140 @@ export const restaurantFavourites = pgTable(
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('restaurant_favourites_user_restaurant_uq').on(
-      table.userId,
-      table.restaurantId,
-    ),
+    primaryKey({ columns: [table.userId, table.restaurantId] }),
     index('restaurant_favourites_restaurant_id_idx').on(table.restaurantId),
   ],
 ).enableRLS();
 
-export const restaurantTags = pgTable(
-  'restaurant_tags',
+export const catalog = pgTable(
+  'catalog',
   {
     id: uuid().defaultRandom().primaryKey(),
-    restaurantId: uuid('restaurant_id')
-      .notNull()
-      .references(() => restaurants.id, { onDelete: 'cascade' }),
-    name: text().notNull(),
+    type: text().$type<'TAG' | 'AMENITY'>().notNull(),
+    label: text().notNull(),
+    // Tên icon lấy từ lucide-react dynamic icon.
+    icon: text(),
     createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('restaurant_tags_restaurant_name_uq').on(
-      table.restaurantId,
-      table.name,
-    ),
-    index('restaurant_tags_name_idx').on(table.name),
+    check('catalog_type_check', sql`${table.type} in ('TAG', 'AMENITY')`),
+    uniqueIndex('catalog_type_label_uq').on(table.type, table.label),
   ],
 ).enableRLS();
 
-export const restaurantAmenities = pgTable(
-  'restaurant_amenities',
+export const restaurantCatalog = pgTable(
+  'restaurants_catalogs',
   {
-    id: uuid().defaultRandom().primaryKey(),
     restaurantId: uuid('restaurant_id')
       .notNull()
       .references(() => restaurants.id, { onDelete: 'cascade' }),
-    // Tên icon được lấy từ lucide-react dynamic icon, ví dụ: wifi, car, air-vent.
-    icon: text().notNull(),
-    label: text().notNull(),
+    catalogId: uuid('catalog_id')
+      .notNull()
+      .references(() => catalog.id, { onDelete: 'restrict' }),
   },
-  (table) => [index('restaurant_amenities_restaurant_id_idx').on(table.restaurantId)],
+  (table) => [
+    primaryKey({ columns: [table.restaurantId, table.catalogId] }),
+    index('restaurant_catalog_catalog_id_idx').on(table.catalogId),
+  ],
 ).enableRLS();
 
+export const wardsRelations = relations(wards, ({ many }) => ({
+  restaurants: many(restaurants),
+}));
+
+export const restaurantsRelations = relations(restaurants, ({ one, many }) => ({
+  ward: one(wards, { fields: [restaurants.wardId], references: [wards.id] }),
+  images: many(restaurantImages),
+  reviews: many(reviews),
+  favourites: many(restaurantFavourites),
+  catalogItems: many(restaurantCatalog),
+}));
+
+export const restaurantImagesRelations = relations(
+  restaurantImages,
+  ({ one }) => ({
+    restaurant: one(restaurants, {
+      fields: [restaurantImages.restaurantId],
+      references: [restaurants.id],
+    }),
+  }),
+);
+
+export const usersRelations = relations(users, ({ many }) => ({
+  reviews: many(reviews),
+  favourites: many(restaurantFavourites),
+  refreshTokenFamilies: many(refreshTokenFamilies),
+  refreshTokens: many(refreshTokens),
+}));
+
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  restaurant: one(restaurants, {
+    fields: [reviews.restaurantId],
+    references: [restaurants.id],
+  }),
+  user: one(users, { fields: [reviews.userId], references: [users.id] }),
+}));
+
+export const restaurantFavouritesRelations = relations(
+  restaurantFavourites,
+  ({ one }) => ({
+    restaurant: one(restaurants, {
+      fields: [restaurantFavourites.restaurantId],
+      references: [restaurants.id],
+    }),
+    user: one(users, {
+      fields: [restaurantFavourites.userId],
+      references: [users.id],
+    }),
+  }),
+);
+
+export const catalogRelations = relations(catalog, ({ many }) => ({
+  restaurants: many(restaurantCatalog),
+}));
+
+export const restaurantCatalogRelations = relations(
+  restaurantCatalog,
+  ({ one }) => ({
+    restaurant: one(restaurants, {
+      fields: [restaurantCatalog.restaurantId],
+      references: [restaurants.id],
+    }),
+    catalog: one(catalog, {
+      fields: [restaurantCatalog.catalogId],
+      references: [catalog.id],
+    }),
+  }),
+);
+
+export const refreshTokenFamiliesRelations = relations(
+  refreshTokenFamilies,
+  ({ one, many }) => ({
+    user: one(users, {
+      fields: [refreshTokenFamilies.userId],
+      references: [users.id],
+    }),
+    tokens: many(refreshTokens),
+  }),
+);
+
+export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
+  user: one(users, { fields: [refreshTokens.userId], references: [users.id] }),
+  family: one(refreshTokenFamilies, {
+    fields: [refreshTokens.familyId],
+    references: [refreshTokenFamilies.id],
+  }),
+}));
+
 export type Restaurant = typeof restaurants.$inferSelect;
-export type RestaurantAmenity = typeof restaurantAmenities.$inferSelect;
-export type NewRestaurantAmenity = typeof restaurantAmenities.$inferInsert;
+export type Catalog = typeof catalog.$inferSelect;
+export type NewCatalog = typeof catalog.$inferInsert;
+export type RestaurantCatalog = typeof restaurantCatalog.$inferSelect;
 export type Ward = typeof wards.$inferSelect;
 export type NewRestaurant = typeof restaurants.$inferInsert;
 export type RestaurantImage = typeof restaurantImages.$inferSelect;
@@ -232,5 +327,3 @@ export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type RestaurantFavourite = typeof restaurantFavourites.$inferSelect;
 export type NewRestaurantFavourite = typeof restaurantFavourites.$inferInsert;
-export type RestaurantTag = typeof restaurantTags.$inferSelect;
-export type NewRestaurantTag = typeof restaurantTags.$inferInsert;

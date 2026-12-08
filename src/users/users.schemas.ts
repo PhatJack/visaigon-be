@@ -1,4 +1,15 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
+
+export const adminUsersQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(200).default(''),
+  role: z.enum(['all', 'user', 'admin']).default('all'),
+});
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export const updateUserRoleSchema = z.strictObject({
+  role: z.enum(['user', 'admin']),
+});
+export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>;
 
 export const updateProfileSchema = z
   .strictObject({

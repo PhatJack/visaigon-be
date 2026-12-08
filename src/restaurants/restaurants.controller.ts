@@ -17,10 +17,12 @@ import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js'
 import {
   createRestaurantSchema,
   restaurantAdminListSchema,
+  restaurantAdminPageSchema,
   restaurantListSchema,
   updateRestaurantSchema,
   type CreateRestaurant,
   type RestaurantAdminListQuery,
+  type RestaurantAdminPageQuery,
   type UpdateRestaurant,
 } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -43,6 +45,14 @@ export class RestaurantsController {
     query: RestaurantAdminListQuery,
   ) {
     return this.restaurants.list(query, true);
+  }
+
+  @Get('admin/list')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Tìm kiếm danh sách nhà hàng quản trị' })
+  listAdminPage(@Query({ schema: restaurantAdminPageSchema }) query: RestaurantAdminPageQuery) {
+    return this.restaurants.listAdminPage(query);
   }
 
   @Get('admin/:id')
@@ -84,7 +94,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Tạo nhà hàng',
     description:
-      'Dành cho admin; tạo nhà hàng mới từ dữ liệu hợp lệ trong request body.',
+      'Dành cho admin; tạo nhà hàng cùng các tagIds và amenityIds tùy chọn. Các ID phải thuộc đúng loại trong danh mục.',
   })
   @Can(AdminPolicy, 'admin')
   create(@Body({ schema: createRestaurantSchema }) body: CreateRestaurant) {

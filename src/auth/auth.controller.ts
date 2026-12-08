@@ -18,6 +18,7 @@ import { Can } from '@nestjs/authorization';
 import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { API_PREFIX } from '../common/api-prefix.js';
 import { AuthService } from './auth.service.js';
 import type { AuthUser } from './auth.types.js';
 import {
@@ -169,7 +170,7 @@ export class AuthController {
     });
     response.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
       ...cookieBase,
-      path: '/auth',
+      path: `/${API_PREFIX}/auth`,
       maxAge: parseTokenTtlMs(
         this.config.getOrThrow<string>('REFRESH_TOKEN_TTL_MS'),
         'REFRESH_TOKEN_TTL_MS',
@@ -189,7 +190,7 @@ export class AuthController {
     response.clearCookie(ACCESS_TOKEN_COOKIE, { ...cookieBase, path: '/' });
     response.clearCookie(REFRESH_TOKEN_COOKIE, {
       ...cookieBase,
-      path: '/auth',
+      path: `/${API_PREFIX}/auth`,
     });
   }
 }

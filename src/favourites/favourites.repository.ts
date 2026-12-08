@@ -25,7 +25,7 @@ export class FavouritesRepository {
   list(userId: string) {
     return this.db
       .select({
-        id: restaurantFavourites.id,
+        restaurantId: restaurantFavourites.restaurantId,
         createdAt: restaurantFavourites.createdAt,
         restaurant: restaurants,
       })
@@ -72,7 +72,7 @@ export class FavouritesRepository {
           eq(restaurantFavourites.restaurantId, restaurantId),
         ),
       )
-      .returning({ id: restaurantFavourites.id });
+      .returning({ restaurantId: restaurantFavourites.restaurantId });
     return item ?? null;
   }
 }

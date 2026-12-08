@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AdminPolicyModule } from '../auth/admin-policy.module.js';
-import { TagsController } from './tags.controller.js';
-import { TagsRepository } from './tags.repository.js';
-import { TagsService } from './tags.service.js';
+import { TagsController } from './catalog.controller.js';
+import { TagsRepository } from './catalog.repository.js';
+import { TagsService } from './catalog.service.js';
 
 @Module({
   imports: [AdminPolicyModule],

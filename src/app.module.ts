@@ -16,11 +16,12 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
-import { TagsModule } from './tags/tags.module.js';
+import { TagsModule } from './catalog/catalog.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ResponseEnvelopeInterceptor } from './common/response/response-envelope.interceptor.js';
 import { ApiExceptionFilter } from './common/response/api-exception.filter.js';
 import { parseTokenTtlMs } from './auth/token-ttl.js';
+import { AdminRestaurantsModule } from './admin-restaurants/admin-restaurants.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -79,6 +80,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       useFactory: createStorageOptions,
     }),
     RestaurantImagesModule,
+    AdminRestaurantsModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
