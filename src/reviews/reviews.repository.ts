@@ -4,10 +4,44 @@ import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { restaurants, reviews, users } from '../db/schema.js';
 import type { AdminReviewsQuery } from './reviews.schemas.js';
+import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 
 @Injectable()
 export class ReviewsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async listByUser(userId: string, { page, limit }: PaginationQueryDto) {
+    const where = and(
+      eq(reviews.userId, userId),
+      eq(restaurants.isPublished, true),
+    );
+    const [items, [result]] = await Promise.all([
+      this.db
+        .select({
+          id: reviews.id,
+          restaurantId: reviews.restaurantId,
+          restaurantName: restaurants.name,
+          restaurantSlug: restaurants.slug,
+          rating: reviews.rating,
+          reviewerType: reviews.reviewerType,
+          content: reviews.content,
+          createdAt: reviews.createdAt,
+          updatedAt: reviews.updatedAt,
+        })
+        .from(reviews)
+        .innerJoin(restaurants, eq(reviews.restaurantId, restaurants.id))
+        .where(where)
+        .orderBy(desc(reviews.createdAt), desc(reviews.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      this.db
+        .select({ total: count() })
+        .from(reviews)
+        .innerJoin(restaurants, eq(reviews.restaurantId, restaurants.id))
+        .where(where),
+    ]);
+    return { items, total: result?.total ?? 0 };
+  }
 
   async listAdmin({ page, limit, search, rating }: AdminReviewsQuery) {
     const term = `%${search.replace(/[\\%_]/g, '\\$&')}%`;

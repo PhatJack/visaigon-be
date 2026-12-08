@@ -42,9 +42,21 @@ export class UsersService {
     return user;
   }
 
+  async myProfile() {
+    const user = await this.me();
+    return { user, stats: await this.users.profileStats(user.id) };
+  }
+
+  async publicProfile(id: string) {
+    const user = await this.users.findPublicById(id);
+    if (!user) throw new NotFoundException('Profile not found');
+    return { user, stats: await this.users.profileStats(user.id) };
+  }
+
   async updateProfile(changes: {
     displayName?: string;
     avatarUrl?: string | null;
+    bio?: string | null;
   }) {
     const user = await this.users.updateProfile(
       this.context.requireUser().id,

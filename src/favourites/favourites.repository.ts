@@ -1,8 +1,13 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { restaurantFavourites, restaurants } from '../db/schema.js';
+import {
+  restaurantFavourites,
+  restaurantImages,
+  restaurants,
+  reviews,
+} from '../db/schema.js';
 
 @Injectable()
 export class FavouritesRepository {
@@ -28,6 +33,19 @@ export class FavouritesRepository {
         restaurantId: restaurantFavourites.restaurantId,
         createdAt: restaurantFavourites.createdAt,
         restaurant: restaurants,
+        coverImageUrl: sql<string | null>`(
+          select ${restaurantImages.imageUrl} from ${restaurantImages}
+          where ${restaurantImages.restaurantId} = ${restaurants.id}
+          order by ${restaurantImages.isCover} desc, ${restaurantImages.sortOrder}, ${restaurantImages.createdAt}, ${restaurantImages.id}
+          limit 1
+        )`,
+        averageRating: sql<number | null>`(
+          select round(avg(${reviews.rating})::numeric, 1)::float
+          from ${reviews} where ${reviews.restaurantId} = ${restaurants.id}
+        )`,
+        reviewCount: sql<number>`(
+          select count(*)::int from ${reviews} where ${reviews.restaurantId} = ${restaurants.id}
+        )`,
       })
       .from(restaurantFavourites)
       .innerJoin(

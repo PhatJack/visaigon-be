@@ -7,6 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FavouritesService } from './favourites.service.js';
 
@@ -44,5 +45,18 @@ export class FavouritesController {
   })
   remove(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
     return this.favourites.remove(restaurantId);
+  }
+}
+
+@Controller('users/profiles/:userId/favourites')
+@ApiTags('Yêu thích')
+export class PublicFavouritesController {
+  constructor(private readonly favourites: FavouritesService) {}
+
+  @Public()
+  @Get()
+  @ApiOperation({ summary: 'Quán đã lưu công khai của một người dùng' })
+  list(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.favourites.listByUser(userId);
   }
 }

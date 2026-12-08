@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { ReviewsRepository } from './reviews.repository.js';
+import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 import type {
   AdminReviewsQuery,
   CreateReview,
@@ -13,6 +14,23 @@ export class ReviewsService {
     private readonly reviews: ReviewsRepository,
     private readonly context: AuthenticationContext,
   ) {}
+
+  listMine(query: PaginationQueryDto) {
+    return this.listByUser(this.context.requireUser().id, query);
+  }
+
+  async listByUser(userId: string, query: PaginationQueryDto) {
+    const { items, total } = await this.reviews.listByUser(userId, query);
+    return {
+      items,
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
 
   async listAdmin(query: AdminReviewsQuery) {
     const { items, total } = await this.reviews.listAdmin(query);

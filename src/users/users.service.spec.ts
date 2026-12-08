@@ -35,3 +35,55 @@ describe('UsersService admin', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('UsersService profile', () => {
+  const repository = {
+    findById: vi.fn(),
+    findPublicById: vi.fn(),
+    profileStats: vi.fn(),
+    updateProfile: vi.fn(),
+  };
+  const service = new UsersService(
+    repository as never,
+    { requireUser: () => ({ id: 'self' }) } as never,
+  );
+  beforeEach(() => vi.resetAllMocks());
+
+  it('returns the current user and counts scoped to that user', async () => {
+    repository.findById.mockResolvedValue({ id: 'self', bio: 'Mê phở' });
+    repository.profileStats.mockResolvedValue({
+      favouriteCount: 3,
+      reviewCount: 2,
+    });
+    await expect(service.myProfile()).resolves.toEqual({
+      user: { id: 'self', bio: 'Mê phở' },
+      stats: { favouriteCount: 3, reviewCount: 2 },
+    });
+    expect(repository.profileStats).toHaveBeenCalledWith('self');
+  });
+
+  it('keeps the public profile free of email and reports missing users', async () => {
+    repository.findPublicById
+      .mockResolvedValueOnce({ id: 'other', bio: 'Mê ăn' })
+      .mockResolvedValueOnce(null);
+    repository.profileStats.mockResolvedValue({
+      favouriteCount: 1,
+      reviewCount: 0,
+    });
+    await expect(service.publicProfile('other')).resolves.toEqual({
+      user: { id: 'other', bio: 'Mê ăn' },
+      stats: { favouriteCount: 1, reviewCount: 0 },
+    });
+    await expect(service.publicProfile('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('updates only the signed-in profile', async () => {
+    repository.updateProfile.mockResolvedValue({ id: 'self', bio: 'Mê phở' });
+    await service.updateProfile({ bio: 'Mê phở' });
+    expect(repository.updateProfile).toHaveBeenCalledWith('self', {
+      bio: 'Mê phở',
+    });
+  });
+});

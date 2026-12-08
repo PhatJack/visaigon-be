@@ -3,13 +3,19 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import type { AdminUsersQuery, UpdateUserRole } from './users.schemas.js';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { users } from '../db/schema.js';
+import {
+  restaurantFavourites,
+  restaurants,
+  reviews,
+  users,
+} from '../db/schema.js';
 
 const publicColumns = {
   id: users.id,
   email: users.email,
   displayName: users.displayName,
   avatarUrl: users.avatarUrl,
+  bio: users.bio,
   role: users.role,
   createdAt: users.createdAt,
   updatedAt: users.updatedAt,
@@ -58,6 +64,50 @@ export class UsersRepository {
     return user ?? null;
   }
 
+  async findPublicById(id: string) {
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        bio: users.bio,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+    return user ?? null;
+  }
+
+  async profileStats(userId: string) {
+    const [[favourites], [writtenReviews]] = await Promise.all([
+      this.db
+        .select({ total: count() })
+        .from(restaurantFavourites)
+        .innerJoin(
+          restaurants,
+          eq(restaurantFavourites.restaurantId, restaurants.id),
+        )
+        .where(
+          and(
+            eq(restaurantFavourites.userId, userId),
+            eq(restaurants.isPublished, true),
+          ),
+        ),
+      this.db
+        .select({ total: count() })
+        .from(reviews)
+        .innerJoin(restaurants, eq(reviews.restaurantId, restaurants.id))
+        .where(
+          and(eq(reviews.userId, userId), eq(restaurants.isPublished, true)),
+        ),
+    ]);
+    return {
+      favouriteCount: favourites?.total ?? 0,
+      reviewCount: writtenReviews?.total ?? 0,
+    };
+  }
+
   async findCredentials(email: string) {
     const [user] = await this.db
       .select({ ...publicColumns, passwordHash: users.passwordHash })
@@ -86,7 +136,11 @@ export class UsersRepository {
 
   async updateProfile(
     id: string,
-    changes: { displayName?: string; avatarUrl?: string | null },
+    changes: {
+      displayName?: string;
+      avatarUrl?: string | null;
+      bio?: string | null;
+    },
   ) {
     const [user] = await this.db
       .update(users)

@@ -22,11 +22,35 @@ import {
   type UpdateReview,
 } from './reviews.schemas.js';
 import { ReviewsService } from './reviews.service.js';
+import {
+  paginationQuerySchema,
+  type PaginationQueryDto,
+} from '../common/pagination/pagination.dto.js';
 
 @Controller()
 @ApiTags('Đánh giá')
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
+
+  @Get('users/me/reviews')
+  @Can.Anyone()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Danh sách đánh giá của tôi' })
+  listMine(
+    @Query({ schema: paginationQuerySchema }) query: PaginationQueryDto,
+  ) {
+    return this.reviews.listMine(query);
+  }
+
+  @Public()
+  @Get('users/profiles/:userId/reviews')
+  @ApiOperation({ summary: 'Đánh giá công khai của một người dùng' })
+  listByUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query({ schema: paginationQuerySchema }) query: PaginationQueryDto,
+  ) {
+    return this.reviews.listByUser(userId, query);
+  }
 
   @Get('reviews/admin/list')
   @Can(AdminPolicy, 'admin')

@@ -8,6 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service.js';
 import {
@@ -52,6 +53,20 @@ export class UsersController {
   })
   me() {
     return this.users.me();
+  }
+
+  @Get('me/profile')
+  @Can.Anyone()
+  @ApiOperation({ summary: 'Hồ sơ của tôi cùng số quán đã lưu và đánh giá' })
+  myProfile() {
+    return this.users.myProfile();
+  }
+
+  @Get('profiles/:id')
+  @Public()
+  @ApiOperation({ summary: 'Hồ sơ công khai theo UUID để chia sẻ' })
+  publicProfile(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.publicProfile(id);
   }
 
   @Patch('me')

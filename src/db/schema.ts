@@ -86,6 +86,7 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash'),
   displayName: text('display_name').notNull(),
   avatarUrl: text('avatar_url'),
+  bio: text(),
   role: userRole().notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
