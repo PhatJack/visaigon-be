@@ -27,6 +27,16 @@ export class FavouritesController {
     return this.favourites.list();
   }
 
+  @Get(':restaurantId')
+  @ApiOperation({
+    summary: 'Kiểm tra trạng thái yêu thích của một nhà hàng',
+    description:
+      'Trả về isFavourite theo nhà hàng và tài khoản đang đăng nhập.',
+  })
+  status(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.favourites.status(restaurantId);
+  }
+
   @Post(':restaurantId')
   @ApiOperation({
     summary: 'Thêm nhà hàng vào yêu thích',

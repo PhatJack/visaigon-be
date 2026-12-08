@@ -17,6 +17,13 @@ export class FavouritesService {
     return this.favourites.list(userId);
   }
 
+  async status(restaurantId: string) {
+    const userId = this.context.requireUser().id;
+    return {
+      isFavourite: await this.favourites.exists(userId, restaurantId),
+    };
+  }
+
   async add(restaurantId: string) {
     if (!(await this.favourites.restaurantExists(restaurantId))) {
       throw new NotFoundException('Restaurant not found');

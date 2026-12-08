@@ -13,6 +13,20 @@ import {
 export class FavouritesRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
 
+  async exists(userId: string, restaurantId: string) {
+    const [item] = await this.db
+      .select({ restaurantId: restaurantFavourites.restaurantId })
+      .from(restaurantFavourites)
+      .where(
+        and(
+          eq(restaurantFavourites.userId, userId),
+          eq(restaurantFavourites.restaurantId, restaurantId),
+        ),
+      )
+      .limit(1);
+    return !!item;
+  }
+
   async restaurantExists(restaurantId: string) {
     const [restaurant] = await this.db
       .select({ id: restaurants.id })
