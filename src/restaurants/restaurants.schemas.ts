@@ -73,4 +73,24 @@ export type RestaurantAdminListQuery = z.infer<
   typeof restaurantAdminListSchema
 >;
 
-export const restaurantListSchema = paginationQuerySchema;
+const filterIds = z.string().max(4000).optional().transform((value, ctx) => {
+  if (!value) return [];
+  const ids = value.split(',');
+  if (ids.length > 100 || ids.some((id) => !z.uuid().safeParse(id).success)) {
+    ctx.addIssue({ code: 'custom', message: 'Invalid catalog IDs' });
+    return z.NEVER;
+  }
+  return [...new Set(ids)];
+});
+
+export const restaurantListSchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(200).default(''),
+  wardId: z.uuid().optional(),
+  amenityIds: filterIds,
+  tagIds: filterIds,
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+}).refine((query) => (query.latitude === undefined) === (query.longitude === undefined), {
+  message: 'Latitude and longitude must be provided together',
+});
+export type RestaurantListQuery = z.infer<typeof restaurantListSchema>;

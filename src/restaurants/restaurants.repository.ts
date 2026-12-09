@@ -22,6 +22,7 @@ import {
 import type {
   CreateRestaurant,
   UpdateRestaurant,
+  RestaurantListQuery,
 } from './restaurants.schemas.js';
 
 @Injectable()
@@ -67,23 +68,40 @@ export class RestaurantsRepository {
       .limit(limit);
   }
 
-  async listPaginated(page: number, limit: number) {
+  async listPaginated(page: number, limit: number, query: RestaurantListQuery = { page, limit, search: '', amenityIds: [], tagIds: [] }) {
     const conditions = [eq(restaurants.isPublished, true)];
+    if (query.search) conditions.push(ilike(restaurants.name, `%${query.search.replace(/[\\%_]/g, '\\$&')}%`));
+    if (query.wardId) conditions.push(eq(restaurants.wardId, query.wardId));
+    for (const [ids, type] of [[query.amenityIds, 'AMENITY'], [query.tagIds, 'TAG']] as const) {
+      if (ids.length) conditions.push(sql`exists (select 1 from ${restaurantCatalog} inner join ${catalog} on ${catalog.id} = ${restaurantCatalog.catalogId} where ${restaurantCatalog.restaurantId} = ${restaurants.id} and ${catalog.type} = ${type} and ${inArray(catalog.id, ids)})`);
+    }
+    const distance = query.latitude !== undefined && query.longitude !== undefined
+      ? sql<number>`(6371.0088 * 2 * asin(sqrt(least(1.0, greatest(0.0, power(sin(radians((${restaurants.latitude}::double precision - ${query.latitude}) / 2)), 2) + cos(radians(${query.latitude})) * cos(radians(${restaurants.latitude}::double precision)) * power(sin(radians((${restaurants.longitude}::double precision - ${query.longitude}) / 2)), 2))))))`
+      : undefined;
+    if (distance) conditions.push(sql`${restaurants.latitude} between -90 and 90 and ${restaurants.longitude} between -180 and 180 and ${distance} <= 5`);
     const where = and(...conditions);
     const offset = (page - 1) * limit;
 
     const [items, [countResult]] = await Promise.all([
       this.db
-        .select(this.restaurantWithCoverImage())
+        .select({ ...this.restaurantWithCoverImage(), ...(distance ? { distanceKm: distance } : {}) })
         .from(restaurants)
         .where(where)
-        .orderBy(asc(restaurants.id))
+        .orderBy(...(distance ? [asc(distance), asc(restaurants.id)] : [asc(restaurants.id)]))
         .limit(limit)
         .offset(offset),
       this.db.select({ total: count() }).from(restaurants).where(where),
     ]);
 
     return { items, total: countResult?.total ?? 0 };
+  }
+
+  async searchOptions() {
+    const [areas, entries] = await Promise.all([
+      this.db.select({ id: wards.id, code: wards.code, label: wards.fullName }).from(wards).orderBy(asc(wards.fullName), asc(wards.id)),
+      this.db.select({ id: catalog.id, label: catalog.label, type: catalog.type }).from(catalog).orderBy(asc(catalog.label), asc(catalog.id)),
+    ]);
+    return { wards: areas, amenities: entries.filter((item) => item.type === 'AMENITY'), tags: entries.filter((item) => item.type === 'TAG') };
   }
 
   listRandomWardsWithRestaurants(limit = 7) {

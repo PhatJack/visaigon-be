@@ -3,7 +3,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 import { createPaginatedResponse } from '../common/pagination/pagination.utils.js';
 import type { PaginatedResponse } from '../common/pagination/pagination.types.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
@@ -13,6 +12,7 @@ import type {
   CreateRestaurant,
   RestaurantAdminListQuery,
   RestaurantAdminPageQuery,
+  RestaurantListQuery,
   UpdateRestaurant,
 } from './restaurants.schemas.js';
 
@@ -30,13 +30,18 @@ export class RestaurantsService {
   }
 
   async listPaginated(
-    query: PaginationQueryDto,
+    query: RestaurantListQuery,
   ): Promise<PaginatedResponse<RestaurantWithCoverImage>> {
     const { items, total } = await this.restaurants.listPaginated(
       query.page,
       query.limit,
+      query,
     );
     return createPaginatedResponse(items, query.page, query.limit, total);
+  }
+
+  searchOptions() {
+    return this.restaurants.searchOptions();
   }
 
   listRandomWardsWithRestaurants() {

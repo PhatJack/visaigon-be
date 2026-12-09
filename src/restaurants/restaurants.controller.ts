@@ -13,7 +13,6 @@ import { Can } from '@nestjs/authorization';
 import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminPolicy } from '../auth/admin.policy.js';
-import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 import {
   createRestaurantSchema,
   restaurantAdminListSchema,
@@ -23,6 +22,7 @@ import {
   type CreateRestaurant,
   type RestaurantAdminListQuery,
   type RestaurantAdminPageQuery,
+  type RestaurantListQuery,
   type UpdateRestaurant,
 } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -74,8 +74,15 @@ export class RestaurantsController {
     description:
       'Trả về các nhà hàng đã xuất bản cùng URL ảnh bìa coverImageUrl; ảnh bìa được chọn từ ảnh đánh dấu isCover hoặc ảnh đầu tiên theo thứ tự. Hỗ trợ page (mặc định 1) và limit (mặc định 10, tối đa 100); response gồm items và meta.',
   })
-  list(@Query({ schema: restaurantListSchema }) query: PaginationQueryDto) {
+  list(@Query({ schema: restaurantListSchema }) query: RestaurantListQuery) {
     return this.restaurants.listPaginated(query);
+  }
+
+  @Public()
+  @Get('search-options')
+  @ApiOperation({ summary: 'Danh mục bộ lọc tìm nhà hàng' })
+  searchOptions() {
+    return this.restaurants.searchOptions();
   }
 
   @Public()

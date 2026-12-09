@@ -1,4 +1,4 @@
--- Danh mục tiện ích và tags dành cho quán ăn Vị Sài Gòn.
+-- Danh mục tiện ích và tags dành cho quán ăn Ăn Đâu Ta.
 -- Chạy sau các migration tạo bảng public.catalog, bằng tài khoản có quyền ghi
 -- vào bảng (ví dụ: Supabase SQL Editor hoặc tài khoản migration).
 -- Icon là tên chính xác trong visaigon-fe/lib/lucide-icons.ts.
