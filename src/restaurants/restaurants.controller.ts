@@ -51,7 +51,10 @@ export class RestaurantsController {
   @Can(AdminPolicy, 'admin')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Tìm kiếm danh sách nhà hàng quản trị' })
-  listAdminPage(@Query({ schema: restaurantAdminPageSchema }) query: RestaurantAdminPageQuery) {
+  listAdminPage(
+    @Query({ schema: restaurantAdminPageSchema })
+    query: RestaurantAdminPageQuery,
+  ) {
     return this.restaurants.listAdminPage(query);
   }
 
@@ -101,7 +104,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Lấy chi tiết nhà hàng',
     description:
-      'Trả về thông tin nhà hàng đã xuất bản theo slug, bao gồm URL ảnh bìa coverImageUrl.',
+      'Trả về nhà hàng đã xuất bản, ảnh bìa, openingTime/closingTime và danh sách menuItems.',
   })
   findBySlug(@Param('slug') slug: string) {
     return this.restaurants.findBySlug(slug);
@@ -112,7 +115,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Tạo nhà hàng',
     description:
-      'Dành cho admin; tạo nhà hàng cùng các tagIds và amenityIds tùy chọn. Các ID phải thuộc đúng loại trong danh mục.',
+      'Dành cho admin; tạo nhà hàng với giờ mở/đóng theo cặp và menuItems (name, description, price) tùy chọn, cùng tagIds và amenityIds.',
   })
   @Can(AdminPolicy, 'admin')
   create(@Body({ schema: createRestaurantSchema }) body: CreateRestaurant) {
@@ -124,7 +127,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Cập nhật nhà hàng',
     description:
-      'Dành cho admin; cập nhật thông tin hoặc trạng thái xuất bản của nhà hàng theo UUID.',
+      'Dành cho admin; cập nhật nhà hàng. Giờ mở/đóng gửi theo cặp, hoặc cả hai null để xóa. Bỏ menuItems để giữ món cũ; gửi [] để xóa hết; gửi danh sách để thay thế trong cùng transaction.',
   })
   @Can(AdminPolicy, 'admin')
   update(

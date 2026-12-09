@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { restaurantCatalog, restaurants } from '../db/schema.js';
+import {
+  restaurantCatalog,
+  restaurantMenuItems,
+  restaurants,
+} from '../db/schema.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
 import {
   createRestaurantSchema,
@@ -80,5 +84,18 @@ describe('restaurant creation with catalog items', () => {
       updateRestaurantSchema.safeParse({ tagIds: [tagId, tagId] }).success,
     ).toBe(false);
     expect(updateRestaurantSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('saves menu items under the new restaurant without putting them in restaurant columns', async () => {
+    const { repository, tx, links, insertRestaurant } = setup([]);
+    await repository.create({
+      ...input,
+      menuItems: [{ name: 'Phở', price: 0 }],
+    });
+    expect(insertRestaurant).toHaveBeenCalledWith(input);
+    expect(tx.insert).toHaveBeenCalledWith(restaurantMenuItems);
+    expect(links).toHaveBeenCalledWith([
+      { restaurantId: 'restaurant-id', name: 'Phở', price: 0 },
+    ]);
   });
 });

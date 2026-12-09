@@ -9,6 +9,7 @@ import {
   pgEnum,
   primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -25,30 +26,62 @@ export const wards = pgTable('wards', {
   typeLabel: text('type_label').notNull(),
 }).enableRLS();
 
-export const restaurants = pgTable('restaurants', {
-  id: uuid().defaultRandom().primaryKey(),
-  name: text().notNull(),
-  slug: text().notNull().unique(),
-  description: text(),
-  address: text().notNull(),
-  wardId: uuid('ward_id').references(() => wards.id, {
-    onDelete: 'set null',
-  }),
-  minPrice: integer('min_price'),
-  maxPrice: integer('max_price'),
-  menu: text(),
-  latitude: numeric({ precision: 10, scale: 7 }),
-  longitude: numeric({ precision: 10, scale: 7 }),
-  phone: text(),
-  website: text(),
-  isPublished: boolean('is_published').notNull().default(false),
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-}).enableRLS();
+export const restaurants = pgTable(
+  'restaurants',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    name: text().notNull(),
+    slug: text().notNull().unique(),
+    description: text(),
+    address: text().notNull(),
+    wardId: uuid('ward_id').references(() => wards.id, {
+      onDelete: 'set null',
+    }),
+    minPrice: integer('min_price'),
+    maxPrice: integer('max_price'),
+    menu: text(),
+    openingTime: time('opening_time', { precision: 0 }),
+    closingTime: time('closing_time', { precision: 0 }),
+    latitude: numeric({ precision: 10, scale: 7 }),
+    longitude: numeric({ precision: 10, scale: 7 }),
+    phone: text(),
+    website: text(),
+    isPublished: boolean('is_published').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'restaurants_opening_hours_pair_check',
+      sql`(${table.openingTime} is null) = (${table.closingTime} is null)`,
+    ),
+  ],
+).enableRLS();
+
+export const restaurantMenuItems = pgTable(
+  'restaurant_menu_items',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    restaurantId: uuid('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    description: text(),
+    price: integer(),
+  },
+  (table) => [
+    index('restaurant_menu_items_restaurant_id_idx').on(table.restaurantId),
+    check(
+      'restaurant_menu_items_name_check',
+      sql`length(trim(${table.name})) > 0`,
+    ),
+    check('restaurant_menu_items_price_check', sql`${table.price} >= 0`),
+  ],
+).enableRLS();
 
 export const restaurantImages = pgTable(
   'restaurant_images',
@@ -233,6 +266,7 @@ export const wardsRelations = relations(wards, ({ many }) => ({
 export const restaurantsRelations = relations(restaurants, ({ one, many }) => ({
   ward: one(wards, { fields: [restaurants.wardId], references: [wards.id] }),
   images: many(restaurantImages),
+  menuItems: many(restaurantMenuItems),
   reviews: many(reviews),
   favourites: many(restaurantFavourites),
   catalogItems: many(restaurantCatalog),
@@ -243,6 +277,16 @@ export const restaurantImagesRelations = relations(
   ({ one }) => ({
     restaurant: one(restaurants, {
       fields: [restaurantImages.restaurantId],
+      references: [restaurants.id],
+    }),
+  }),
+);
+
+export const restaurantMenuItemsRelations = relations(
+  restaurantMenuItems,
+  ({ one }) => ({
+    restaurant: one(restaurants, {
+      fields: [restaurantMenuItems.restaurantId],
       references: [restaurants.id],
     }),
   }),
@@ -315,6 +359,7 @@ export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
 }));
 
 export type Restaurant = typeof restaurants.$inferSelect;
+export type RestaurantMenuItem = typeof restaurantMenuItems.$inferSelect;
 export type Catalog = typeof catalog.$inferSelect;
 export type NewCatalog = typeof catalog.$inferInsert;
 export type RestaurantCatalog = typeof restaurantCatalog.$inferSelect;

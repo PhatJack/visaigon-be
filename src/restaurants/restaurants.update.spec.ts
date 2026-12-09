@@ -1,7 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { restaurantCatalog, restaurants } from '../db/schema.js';
+import {
+  restaurantCatalog,
+  restaurantMenuItems,
+  restaurants,
+} from '../db/schema.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
 
 const restaurantId = '17cf9d00-8bf5-4a7a-b530-082f465e1440';
@@ -113,5 +117,35 @@ describe('restaurant updates with catalog items', () => {
     ).resolves.toBeNull();
     expect(tx.select).not.toHaveBeenCalled();
     expect(tx.delete).not.toHaveBeenCalled();
+  });
+
+  it('replaces menu items only for the specified restaurant', async () => {
+    const { repository, tx, set, values, deleteWhere } = setup();
+    await repository.update(restaurantId, {
+      menuItems: [{ name: 'Bún', description: null, price: null }],
+    });
+    expect(set).toHaveBeenCalledWith({ updatedAt: expect.any(Date) });
+    expect(tx.delete).toHaveBeenCalledWith(restaurantMenuItems);
+    expect(
+      new PgDialect().sqlToQuery(deleteWhere.mock.calls[0][0]).params,
+    ).toEqual([restaurantId]);
+    expect(tx.insert).toHaveBeenCalledWith(restaurantMenuItems);
+    expect(values).toHaveBeenCalledWith([
+      { restaurantId, name: 'Bún', description: null, price: null },
+    ]);
+  });
+
+  it('clears the menu with [] without changing catalog assignments', async () => {
+    const { repository, tx } = setup();
+    await repository.update(restaurantId, { menuItems: [] });
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith(restaurantMenuItems);
+    expect(tx.insert).not.toHaveBeenCalled();
+  });
+
+  it('does not touch menu items for a missing restaurant', async () => {
+    const { repository, tx } = setup([], false);
+    expect(await repository.update(restaurantId, { menuItems: [] })).toBeNull();
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 });

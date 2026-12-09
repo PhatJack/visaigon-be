@@ -16,6 +16,7 @@ import {
   catalog,
   restaurantCatalog,
   restaurantImages,
+  restaurantMenuItems,
   restaurants,
   wards,
 } from '../db/schema.js';
@@ -137,7 +138,9 @@ export class RestaurantsRepository {
         ),
       )
       .limit(1);
-    return restaurant ?? null;
+    return restaurant
+      ? { ...restaurant, menuItems: await this.listMenuItems(restaurant.id) }
+      : null;
   }
 
   async findById(id: string) {
@@ -155,7 +158,17 @@ export class RestaurantsRepository {
       .from(restaurants)
       .where(eq(restaurants.id, id))
       .limit(1);
-    return restaurant ?? null;
+    return restaurant
+      ? { ...restaurant, menuItems: await this.listMenuItems(restaurant.id) }
+      : null;
+  }
+
+  private listMenuItems(restaurantId: string) {
+    return this.db
+      .select()
+      .from(restaurantMenuItems)
+      .where(eq(restaurantMenuItems.restaurantId, restaurantId))
+      .orderBy(asc(restaurantMenuItems.name), asc(restaurantMenuItems.id));
   }
 
   private restaurantWithCoverImage() {
@@ -177,7 +190,12 @@ export class RestaurantsRepository {
     };
   }
 
-  async create({ tagIds = [], amenityIds = [], ...values }: CreateRestaurant) {
+  async create({
+    tagIds = [],
+    amenityIds = [],
+    menuItems = [],
+    ...values
+  }: CreateRestaurant) {
     return this.db.transaction(async (tx) => {
       const ids = [...tagIds, ...amenityIds];
       if (ids.length) {
@@ -206,13 +224,20 @@ export class RestaurantsRepository {
           })),
         );
       }
+      if (menuItems.length) {
+        await tx
+          .insert(restaurantMenuItems)
+          .values(
+            menuItems.map((item) => ({ ...item, restaurantId: restaurant.id })),
+          );
+      }
       return restaurant;
     });
   }
 
   async update(
     id: string,
-    { tagIds, amenityIds, ...values }: UpdateRestaurant,
+    { tagIds, amenityIds, menuItems, ...values }: UpdateRestaurant,
   ) {
     return this.db.transaction(async (tx) => {
       // Updating first locks the restaurant row until all catalog changes commit.
@@ -262,6 +287,16 @@ export class RestaurantsRepository {
         await tx
           .insert(restaurantCatalog)
           .values(ids.map((catalogId) => ({ restaurantId: id, catalogId })));
+      }
+      if (menuItems !== undefined) {
+        await tx
+          .delete(restaurantMenuItems)
+          .where(eq(restaurantMenuItems.restaurantId, id));
+        if (menuItems.length) {
+          await tx
+            .insert(restaurantMenuItems)
+            .values(menuItems.map((item) => ({ ...item, restaurantId: id })));
+        }
       }
       return restaurant;
     });

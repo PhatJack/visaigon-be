@@ -1,6 +1,34 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
 
+const openingHour = z
+  .string()
+  .regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/, 'Use HH:mm')
+  .nullable();
+export const restaurantMenuItemSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+  price: z.number().int().min(0).max(2147483647).nullable().optional(),
+});
+
+function validateOpeningHours(value: {
+  openingTime?: string | null;
+  closingTime?: string | null;
+}) {
+  if (value.openingTime === undefined && value.closingTime === undefined)
+    return true;
+  // PATCH sends both fields together, including nulls when clearing the hours.
+  return (
+    value.openingTime !== undefined &&
+    value.closingTime !== undefined &&
+    (value.openingTime === null) === (value.closingTime === null)
+  );
+}
+const openingHoursError = {
+  path: ['closingTime'],
+  message: 'Provide both openingTime and closingTime, or set both to null',
+};
+
 const fields = {
   name: z.string().trim().min(1).max(200),
   slug: z
@@ -15,6 +43,8 @@ const fields = {
   minPrice: z.number().int().nonnegative().nullable(),
   maxPrice: z.number().int().nonnegative().nullable(),
   menu: z.url().nullable(),
+  openingTime: openingHour,
+  closingTime: openingHour,
   latitude: z
     .string()
     .regex(/^-?\d{1,3}(\.\d{1,7})?$/)
@@ -35,6 +65,8 @@ const restaurantFieldsSchema = z.strictObject({
   minPrice: fields.minPrice.optional(),
   maxPrice: fields.maxPrice.optional(),
   menu: fields.menu.optional(),
+  openingTime: fields.openingTime.optional(),
+  closingTime: fields.closingTime.optional(),
   latitude: fields.latitude.optional(),
   longitude: fields.longitude.optional(),
   phone: fields.phone.optional(),
@@ -47,14 +79,20 @@ const catalogIds = z
     (ids) => new Set(ids).size === ids.length,
     'Catalog IDs must be unique',
   );
-export const createRestaurantSchema = restaurantFieldsSchema.extend({
+const restaurantInputSchema = restaurantFieldsSchema.extend({
   tagIds: catalogIds.optional(),
   amenityIds: catalogIds.optional(),
+  menuItems: z.array(restaurantMenuItemSchema).max(100).optional(),
 });
+export const createRestaurantSchema = restaurantInputSchema.refine(
+  validateOpeningHours,
+  openingHoursError,
+);
 export type CreateRestaurant = z.infer<typeof createRestaurantSchema>;
 
-export const updateRestaurantSchema = createRestaurantSchema
+export const updateRestaurantSchema = restaurantInputSchema
   .partial()
+  .refine(validateOpeningHours, openingHoursError)
   .refine((value) => Object.keys(value).length > 0, 'No fields to update');
 export type UpdateRestaurant = z.infer<typeof updateRestaurantSchema>;
 
