@@ -38,7 +38,40 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 @Controller('restaurants')
 @ApiTags('Ảnh nhà hàng')
 export class RestaurantImagesController {
-  constructor(private readonly images: RestaurantImagesService) {}
+  constructor(
+    private readonly images: RestaurantImagesService,
+    @InjectDisk('photos') private readonly photos: StorageDisk,
+  ) {}
+
+  @Post('menu-image')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: { image: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({ summary: 'Tải ảnh thực đơn lên trước khi lưu nhà hàng' })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: uploadToDisk({
+        disk: 'photos',
+        contentTypes: IMAGE_TYPES,
+        cacheControl: 'public, max-age=31536000, immutable',
+      }),
+      limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
+    }),
+  )
+  uploadMenu(@UploadedFile() file: StoredUpload | undefined) {
+    if (!file) {
+      throw new BadRequestException('Attach an image using the "image" field');
+    }
+
+    return { imageUrl: this.photos.url(file.key) };
+  }
 
   @Public()
   @Get(':restaurantId/images')
