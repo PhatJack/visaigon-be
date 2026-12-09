@@ -21,7 +21,7 @@ async function bootstrap() {
   });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   const config = new DocumentBuilder()
-    .setTitle('Vị Sài Gòn API')
+    .setTitle('Ăn Đâu Ta API')
     .setDescription(
       'Tài liệu API cho nền tảng khám phá nhà hàng tại Thành phố Hồ Chí Minh.',
     )
