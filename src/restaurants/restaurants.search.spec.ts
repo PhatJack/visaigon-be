@@ -13,12 +13,13 @@ describe('restaurant search query', () => {
   it('parses and deduplicates catalog filters and coordinates', () => {
     expect(restaurantListSchema.parse({
       page: '2', search: '  phở  ', tagIds: `${first},${first},${second}`,
-      amenityIds: first, latitude: '10.77', longitude: '106.7',
-    })).toMatchObject({ page: 2, search: 'phở', tagIds: [first, second], amenityIds: [first], latitude: 10.77, longitude: 106.7 });
+      amenityIds: first, categoryIds: `${first},${first},${second}`, latitude: '10.77', longitude: '106.7',
+    })).toMatchObject({ page: 2, search: 'phở', tagIds: [first, second], amenityIds: [first], categoryIds: [first, second], latitude: 10.77, longitude: 106.7 });
   });
 
   it('rejects malformed IDs, missing coordinates, and out-of-range coordinates', () => {
     expect(restaurantListSchema.safeParse({ tagIds: 'invalid' }).success).toBe(false);
+    expect(restaurantListSchema.safeParse({ categoryIds: 'invalid' }).success).toBe(false);
     expect(restaurantListSchema.safeParse({ latitude: '10' }).success).toBe(false);
     expect(restaurantListSchema.safeParse({ latitude: '91', longitude: '106' }).success).toBe(false);
   });

@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  categories,
+  restaurantCategories,
   restaurantCatalog,
   restaurantMenuItems,
   restaurants,
@@ -15,14 +17,14 @@ const amenityId = '17cf9d00-8bf5-4a7a-b530-082f465e1442';
 const input = { name: 'Test', slug: 'test', address: 'Test' };
 
 describe('restaurant creation with catalog items', () => {
-  function setup(found: { id: string; type: string }[]) {
+  function setup(found: { id: string; type: string }[], categoryFound: { id: string }[] = []) {
     const links = vi.fn().mockResolvedValue(undefined);
     const returning = vi.fn().mockResolvedValue([{ id: 'restaurant-id' }]);
     const insertRestaurant = vi.fn().mockReturnValue({ returning });
     const tx = {
       select: vi.fn().mockReturnValue({
-        from: () => ({
-          where: () => ({ for: vi.fn().mockResolvedValue(found) }),
+        from: (table: unknown) => ({
+          where: () => ({ for: vi.fn().mockResolvedValue(table === categories ? categoryFound : found) }),
         }),
       }),
       insert: vi.fn((table: unknown) => ({
@@ -97,5 +99,24 @@ describe('restaurant creation with catalog items', () => {
     expect(links).toHaveBeenCalledWith([
       { restaurantId: 'restaurant-id', name: 'Phở', price: 0 },
     ]);
+  });
+  it('creates category links in their own table, separate from catalog and restaurant columns', async () => {
+    const { repository, tx, links, insertRestaurant } = setup([], [{ id: tagId }]);
+    await repository.create({ ...input, categoryIds: [tagId] });
+    expect(insertRestaurant).toHaveBeenCalledWith(input);
+    expect(tx.insert).toHaveBeenCalledWith(restaurantCategories);
+    expect(tx.insert).not.toHaveBeenCalledWith(restaurantCatalog);
+    expect(links).toHaveBeenCalledWith([{ restaurantId: 'restaurant-id', categoryId: tagId }]);
+  });
+
+  it('rejects catalog IDs that do not exist in categories before creating a restaurant', async () => {
+    const { repository, insertRestaurant } = setup([{ id: tagId, type: 'TAG' }]);
+    await expect(repository.create({ ...input, categoryIds: [tagId] })).rejects.toBeInstanceOf(BadRequestException);
+    expect(insertRestaurant).not.toHaveBeenCalled();
+  });
+
+  it('accepts category-only updates and rejects duplicate category IDs', () => {
+    expect(updateRestaurantSchema.safeParse({ categoryIds: [] }).success).toBe(true);
+    expect(createRestaurantSchema.safeParse({ ...input, categoryIds: [tagId, tagId] }).success).toBe(false);
   });
 });

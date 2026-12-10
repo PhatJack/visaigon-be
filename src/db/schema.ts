@@ -259,6 +259,39 @@ export const restaurantCatalog = pgTable(
   ],
 ).enableRLS();
 
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    label: text().notNull(),
+    icon: text(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('categories_label_uq').on(table.label)],
+).enableRLS();
+
+export const restaurantCategories = pgTable(
+  'restaurant_categories',
+  {
+    restaurantId: uuid('restaurant_id').notNull().references(() => restaurants.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id').notNull().references(() => categories.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.restaurantId, table.categoryId] }),
+    index('restaurant_categories_category_id_idx').on(table.categoryId),
+  ],
+).enableRLS();
+
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  restaurants: many(restaurantCategories),
+}));
+
+export const restaurantCategoriesRelations = relations(restaurantCategories, ({ one }) => ({
+  restaurant: one(restaurants, { fields: [restaurantCategories.restaurantId], references: [restaurants.id] }),
+  category: one(categories, { fields: [restaurantCategories.categoryId], references: [categories.id] }),
+}));
+
 export const wardsRelations = relations(wards, ({ many }) => ({
   restaurants: many(restaurants),
 }));
@@ -270,6 +303,7 @@ export const restaurantsRelations = relations(restaurants, ({ one, many }) => ({
   reviews: many(reviews),
   favourites: many(restaurantFavourites),
   catalogItems: many(restaurantCatalog),
+  categories: many(restaurantCategories),
 }));
 
 export const restaurantImagesRelations = relations(
@@ -373,3 +407,7 @@ export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type RestaurantFavourite = typeof restaurantFavourites.$inferSelect;
 export type NewRestaurantFavourite = typeof restaurantFavourites.$inferInsert;
+
+export type Category = typeof categories.$inferSelect;
+export type NewCategory = typeof categories.$inferInsert;
+export type RestaurantCategory = typeof restaurantCategories.$inferSelect;

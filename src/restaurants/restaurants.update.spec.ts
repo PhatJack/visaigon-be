@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import {
+  categories,
+  restaurantCategories,
   restaurantCatalog,
   restaurantMenuItems,
   restaurants,
@@ -18,6 +20,7 @@ function setup(
     { id: amenityId, type: 'AMENITY' },
   ],
   exists = true,
+  categoryFound: { id: string }[] = [],
 ) {
   const values = vi.fn().mockResolvedValue(undefined);
   const deleteWhere = vi.fn().mockResolvedValue(undefined);
@@ -34,7 +37,7 @@ function setup(
         table: Parameters<ReturnType<typeof mockDb.select>['from']>[0],
       ) => {
         const builder = mockDb.select(fields).from(table);
-        builder.for = vi.fn().mockResolvedValue(found) as never;
+        builder.for = vi.fn().mockResolvedValue(table === categories ? categoryFound : found) as never;
         return builder;
       },
     })),
@@ -145,6 +148,30 @@ describe('restaurant updates with catalog items', () => {
   it('does not touch menu items for a missing restaurant', async () => {
     const { repository, tx } = setup([], false);
     expect(await repository.update(restaurantId, { menuItems: [] })).toBeNull();
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(tx.insert).not.toHaveBeenCalled();
+  });
+  it('replaces categories independently of tags and amenities in the same transaction', async () => {
+    const { repository, db, tx, set, values, deleteWhere } = setup([], true, [{ id: tagId }]);
+    await repository.update(restaurantId, { categoryIds: [tagId] });
+    expect(db.transaction).toHaveBeenCalledOnce();
+    expect(set).toHaveBeenCalledWith({ updatedAt: expect.any(Date) });
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith(restaurantCategories);
+    expect(new PgDialect().sqlToQuery(deleteWhere.mock.calls[0][0]).params).toEqual([restaurantId]);
+    expect(tx.insert).toHaveBeenCalledExactlyOnceWith(restaurantCategories);
+    expect(values).toHaveBeenCalledWith([{ restaurantId, categoryId: tagId }]);
+  });
+
+  it('clears categories with [] without modifying the shared catalog', async () => {
+    const { repository, tx } = setup();
+    await repository.update(restaurantId, { categoryIds: [] });
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith(restaurantCategories);
+    expect(tx.insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing category before replacing links', async () => {
+    const { repository, tx } = setup();
+    await expect(repository.update(restaurantId, { categoryIds: [tagId] })).rejects.toBeInstanceOf(BadRequestException);
     expect(tx.delete).not.toHaveBeenCalled();
     expect(tx.insert).not.toHaveBeenCalled();
   });

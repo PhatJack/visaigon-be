@@ -14,6 +14,8 @@ import {
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
   catalog,
+  categories,
+  restaurantCategories,
   restaurantCatalog,
   restaurantImages,
   restaurantMenuItems,
@@ -69,13 +71,14 @@ export class RestaurantsRepository {
       .limit(limit);
   }
 
-  async listPaginated(page: number, limit: number, query: RestaurantListQuery = { page, limit, search: '', amenityIds: [], tagIds: [] }) {
+  async listPaginated(page: number, limit: number, query: RestaurantListQuery = { page, limit, search: '', amenityIds: [], tagIds: [], categoryIds: [] }) {
     const conditions = [eq(restaurants.isPublished, true)];
     if (query.search) conditions.push(ilike(restaurants.name, `%${query.search.replace(/[\\%_]/g, '\\$&')}%`));
     if (query.wardId) conditions.push(eq(restaurants.wardId, query.wardId));
     for (const [ids, type] of [[query.amenityIds, 'AMENITY'], [query.tagIds, 'TAG']] as const) {
       if (ids.length) conditions.push(sql`exists (select 1 from ${restaurantCatalog} inner join ${catalog} on ${catalog.id} = ${restaurantCatalog.catalogId} where ${restaurantCatalog.restaurantId} = ${restaurants.id} and ${catalog.type} = ${type} and ${inArray(catalog.id, ids)})`);
     }
+    if (query.categoryIds.length) conditions.push(sql`exists (select 1 from ${restaurantCategories} where ${restaurantCategories.restaurantId} = ${restaurants.id} and ${inArray(restaurantCategories.categoryId, query.categoryIds)})`);
     const distance = query.latitude !== undefined && query.longitude !== undefined
       ? sql<number>`(6371.0088 * 2 * asin(sqrt(least(1.0, greatest(0.0, power(sin(radians((${restaurants.latitude}::double precision - ${query.latitude}) / 2)), 2) + cos(radians(${query.latitude})) * cos(radians(${restaurants.latitude}::double precision)) * power(sin(radians((${restaurants.longitude}::double precision - ${query.longitude}) / 2)), 2))))))`
       : undefined;
@@ -98,11 +101,12 @@ export class RestaurantsRepository {
   }
 
   async searchOptions() {
-    const [areas, entries] = await Promise.all([
+    const [areas, entries, categoryItems] = await Promise.all([
       this.db.select({ id: wards.id, code: wards.code, label: wards.fullName }).from(wards).orderBy(asc(wards.fullName), asc(wards.id)),
       this.db.select({ id: catalog.id, label: catalog.label, type: catalog.type }).from(catalog).orderBy(asc(catalog.label), asc(catalog.id)),
+      this.db.select({ id: categories.id, label: categories.label }).from(categories).orderBy(asc(categories.label), asc(categories.id)),
     ]);
-    return { wards: areas, amenities: entries.filter((item) => item.type === 'AMENITY'), tags: entries.filter((item) => item.type === 'TAG') };
+    return { wards: areas, categories: categoryItems, amenities: entries.filter((item) => item.type === 'AMENITY'), tags: entries.filter((item) => item.type === 'TAG') };
   }
 
   listRandomWardsWithRestaurants(limit = 7) {
@@ -191,6 +195,7 @@ export class RestaurantsRepository {
   }
 
   async create({
+    categoryIds = [],
     tagIds = [],
     amenityIds = [],
     menuItems = [],
@@ -212,6 +217,11 @@ export class RestaurantsRepository {
           throw new BadRequestException('Invalid tag or amenity');
         }
       }
+      if (categoryIds.length) {
+        const found = await tx.select({ id: categories.id }).from(categories)
+          .where(inArray(categories.id, categoryIds)).for('share');
+        if (found.length !== categoryIds.length) throw new BadRequestException('Invalid category');
+      }
       const [restaurant] = await tx
         .insert(restaurants)
         .values(values)
@@ -222,6 +232,11 @@ export class RestaurantsRepository {
             restaurantId: restaurant.id,
             catalogId,
           })),
+        );
+      }
+      if (categoryIds.length) {
+        await tx.insert(restaurantCategories).values(
+          categoryIds.map((categoryId) => ({ restaurantId: restaurant.id, categoryId })),
         );
       }
       if (menuItems.length) {
@@ -237,7 +252,7 @@ export class RestaurantsRepository {
 
   async update(
     id: string,
-    { tagIds, amenityIds, menuItems, ...values }: UpdateRestaurant,
+    { tagIds, amenityIds, categoryIds, menuItems, ...values }: UpdateRestaurant,
   ) {
     return this.db.transaction(async (tx) => {
       // Updating first locks the restaurant row until all catalog changes commit.
@@ -264,6 +279,12 @@ export class RestaurantsRepository {
         }
       }
 
+      if (categoryIds?.length) {
+        const found = await tx.select({ id: categories.id }).from(categories)
+          .where(inArray(categories.id, categoryIds)).for('share');
+        if (found.length !== categoryIds.length) throw new BadRequestException('Invalid category');
+      }
+
       const replacedTypes: ('TAG' | 'AMENITY')[] = [];
       if (tagIds !== undefined) replacedTypes.push('TAG');
       if (amenityIds !== undefined) replacedTypes.push('AMENITY');
@@ -287,6 +308,14 @@ export class RestaurantsRepository {
         await tx
           .insert(restaurantCatalog)
           .values(ids.map((catalogId) => ({ restaurantId: id, catalogId })));
+      }
+      if (categoryIds !== undefined) {
+        await tx.delete(restaurantCategories).where(eq(restaurantCategories.restaurantId, id));
+        if (categoryIds.length) {
+          await tx.insert(restaurantCategories).values(
+            categoryIds.map((categoryId) => ({ restaurantId: id, categoryId })),
+          );
+        }
       }
       if (menuItems !== undefined) {
         await tx

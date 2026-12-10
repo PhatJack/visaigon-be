@@ -80,6 +80,7 @@ const catalogIds = z
     'Catalog IDs must be unique',
   );
 const restaurantInputSchema = restaurantFieldsSchema.extend({
+  categoryIds: catalogIds.optional(),
   tagIds: catalogIds.optional(),
   amenityIds: catalogIds.optional(),
   menuItems: z.array(restaurantMenuItemSchema).max(100).optional(),
@@ -125,6 +126,7 @@ export const restaurantListSchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).default(''),
   wardId: z.uuid().optional(),
   amenityIds: filterIds,
+  categoryIds: filterIds,
   tagIds: filterIds,
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),

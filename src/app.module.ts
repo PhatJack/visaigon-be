@@ -16,6 +16,7 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
 import { TagsModule } from './catalog/catalog.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ResponseEnvelopeInterceptor } from './common/response/response-envelope.interceptor.js';
@@ -74,6 +75,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ReviewsModule,
     FavouritesModule,
     TagsModule,
+    CategoriesModule,
     StorageModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
