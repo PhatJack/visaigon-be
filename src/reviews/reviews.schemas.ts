@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
 
+export const restaurantReviewsQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(3).default(3),
+});
+
 export const adminReviewsQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).default(''),
   rating: z.enum(['all', '1', '2', '3', '4', '5']).default('all'),

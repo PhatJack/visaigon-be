@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminPolicy } from '../auth/admin.policy.js';
 import {
   createReviewSchema,
+  restaurantReviewsQuerySchema,
   adminReviewsQuerySchema,
   type AdminReviewsQuery,
   updateReviewSchema,
@@ -74,10 +75,14 @@ export class ReviewsController {
   @Get('restaurants/:restaurantId/reviews')
   @ApiOperation({
     summary: 'Lấy đánh giá của nhà hàng',
-    description: 'Trả về danh sách đánh giá công khai theo UUID nhà hàng.',
+    description:
+      'Phân trang tối đa 3 đánh giá, kèm tổng số và điểm trung bình của toàn bộ đánh giá công khai.',
   })
-  list(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
-    return this.reviews.list(restaurantId);
+  list(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @Query({ schema: restaurantReviewsQuerySchema }) query: PaginationQueryDto,
+  ) {
+    return this.reviews.list(restaurantId, query);
   }
 
   @Post('restaurants/:restaurantId/reviews')

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, eq, ilike, sql } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import { categories, restaurantCategories, restaurants } from '../db/schema.js';
 import type { CategoryInput, CategoryQuery } from './categories.schemas.js';
 
 @Injectable()
 export class CategoriesRepository {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(@InjectDrizzle() private readonly db: Database) {}
 
   async listCategories({ page, limit, search }: CategoryQuery) {
     const where = search

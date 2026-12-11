@@ -302,7 +302,7 @@ export const restaurantsRelations = relations(restaurants, ({ one, many }) => ({
   menuItems: many(restaurantMenuItems),
   reviews: many(reviews),
   favourites: many(restaurantFavourites),
-  catalogItems: many(restaurantCatalog),
+  catalogs: many(restaurantCatalog),
   categories: many(restaurantCategories),
 }));
 

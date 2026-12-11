@@ -6,13 +6,13 @@ import {
   type RefreshTokenStore,
 } from '@nestjs/authentication';
 import { and, eq, isNull, isNotNull } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import { refreshTokenFamilies, refreshTokens } from '../db/schema.js';
 
 @Injectable()
 export class DrizzleRefreshTokenStore implements RefreshTokenStore {
   constructor(
-    @InjectDrizzle() private readonly db: NodePgDatabase,
+    @InjectDrizzle() private readonly db: Database,
     storage: AuthenticationStorage,
   ) {
     storage.registerSource({ refreshTokens: this });

@@ -1,12 +1,12 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import { restaurantImages, restaurants } from '../db/schema.js';
 
 @Injectable()
 export class RestaurantImagesRepository {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(@InjectDrizzle() private readonly db: Database) {}
 
   async restaurantExists(id: string) {
     const [restaurant] = await this.db
