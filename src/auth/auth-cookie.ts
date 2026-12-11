@@ -1,5 +1,6 @@
-export const ACCESS_TOKEN_COOKIE = 'vsg_access_token';
-export const REFRESH_TOKEN_COOKIE = 'vsg_refresh_token';
+export const ACCESS_TOKEN_COOKIE = 'adt_access_token';
+export const REFRESH_TOKEN_COOKIE = 'adt_refresh_token';
+export const IS_LOGGED_IN_COOKIE = 'isloggedIn';
 
 function getCookie(
   cookieHeader: string | undefined,

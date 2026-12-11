@@ -1,7 +1,7 @@
 import { defineConfig } from 'drizzle-kit';
 import { config } from 'dotenv';
 
-config({ path: ['.env.local', '.env'] });
+config({ path: ['.env', '.env.local'] });
 
 export default defineConfig({
   dialect: 'postgresql',

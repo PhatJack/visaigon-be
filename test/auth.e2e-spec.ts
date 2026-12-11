@@ -119,35 +119,43 @@ describe('Auth flow (e2e)', () => {
       .post('/v1/auth/sign-in')
       .send({ email: 'reader@example.com', password: 'correct-horse-battery' })
       .expect(200);
-    const signInCookies = signIn.headers['set-cookie'] as string[];
+    const signInCookies = signIn.headers['set-cookie'] as unknown as string[];
     const accessTokenCookie = signInCookies
-      .find((cookie) => cookie.startsWith('vsg_access_token='))
+      .find((cookie) => cookie.startsWith('adt_access_token='))
       ?.split(';')[0];
     const refreshTokenCookie = signInCookies
-      .find((cookie) => cookie.startsWith('vsg_refresh_token='))
+      .find((cookie) => cookie.startsWith('adt_refresh_token='))
       ?.split(';')[0];
     expect(accessTokenCookie).toBeTypeOf('string');
     expect(refreshTokenCookie).toBeTypeOf('string');
     expect(
-      signInCookies.find((cookie) => cookie.startsWith('vsg_access_token=')),
+      signInCookies.find((cookie) => cookie.startsWith('adt_access_token=')),
     ).toContain('Max-Age=604800');
     expect(
-      signInCookies.find((cookie) => cookie.startsWith('vsg_refresh_token=')),
+      signInCookies.find((cookie) => cookie.startsWith('adt_refresh_token=')),
     ).toContain('Max-Age=2592000');
-    expect(signInCookies.find((cookie) => cookie.startsWith('vsg_refresh_token='))).toContain('Path=/v1/auth');
+    expect(signInCookies.find((cookie) => cookie.startsWith('adt_refresh_token='))).toContain('Path=/v1/auth');
     expect(signIn.body.accessToken).toBeUndefined();
+    const loginMarker = signInCookies.find((cookie) => cookie.startsWith('isloggedIn='));
+    expect(loginMarker).toContain('isloggedIn=true');
+    expect(loginMarker).toContain('Path=/');
+    expect(loginMarker).toContain('Max-Age=2592000');
+    expect(loginMarker).not.toContain('HttpOnly');
+    expect(signInCookies.find((cookie) => cookie.startsWith('adt_access_token='))).toContain('HttpOnly');
+    expect(signInCookies.find((cookie) => cookie.startsWith('adt_refresh_token='))).toContain('HttpOnly');
 
     const refreshed = await request(app.getHttpServer())
       .post('/v1/auth/refresh')
       .set('Cookie', refreshTokenCookie!)
       .expect(200)
       .expect(({ body }) => expect(body.refreshed).toBe(true));
-    const refreshedCookies = refreshed.headers['set-cookie'] as string[];
+    const refreshedCookies = refreshed.headers['set-cookie'] as unknown as string[];
+    expect(refreshedCookies.some((cookie) => cookie.startsWith('isloggedIn=true;'))).toBe(true);
     const refreshedAccessCookie = refreshedCookies
-      .find((cookie) => cookie.startsWith('vsg_access_token='))
+      .find((cookie) => cookie.startsWith('adt_access_token='))
       ?.split(';')[0];
     const refreshedTokenCookie = refreshedCookies
-      .find((cookie) => cookie.startsWith('vsg_refresh_token='))
+      .find((cookie) => cookie.startsWith('adt_refresh_token='))
       ?.split(';')[0];
     expect(refreshedAccessCookie).toBeTypeOf('string');
     expect(refreshedTokenCookie).toBeTypeOf('string');
@@ -233,6 +241,31 @@ describe('Auth flow (e2e)', () => {
       .expect(200);
     await agent.post('/v1/auth/refresh').expect(200);
     await request(app.getHttpServer()).post('/auth/sign-in').expect(404);
+  });
+
+  it('clears the renamed token cookies on sign out', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.post('/v1/auth/sign-in')
+      .send({ email: 'reader@example.com', password: 'correct-horse-battery' })
+      .expect(200);
+    const response = await agent.post('/v1/auth/sign-out').expect(200);
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((cookie) => cookie.startsWith('adt_access_token=;'))).toBe(true);
+    expect(cookies.some((cookie) => cookie.startsWith('adt_refresh_token=;'))).toBe(true);
+    expect(cookies.some((cookie) => cookie.startsWith('isloggedIn=;'))).toBe(true);
+    await agent.get('/v1/users/me').expect(401);
+    await agent.post('/v1/auth/refresh').expect(401);
+  });
+
+  it('clears the login marker when the refresh token is missing or invalid', async () => {
+    for (const cookie of ['isloggedIn=true', 'adt_refresh_token=invalid; isloggedIn=true']) {
+      const response = await request(app.getHttpServer())
+        .post('/v1/auth/refresh')
+        .set('Cookie', cookie)
+        .expect(401);
+      const cookies = response.headers['set-cookie'] as unknown as string[];
+      expect(cookies.some((value) => value.startsWith('isloggedIn=;'))).toBe(true);
+    }
   });
 
 });
