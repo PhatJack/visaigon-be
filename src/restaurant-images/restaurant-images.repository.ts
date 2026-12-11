@@ -1,6 +1,6 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { restaurantImages, restaurants } from '../db/schema.js';
 
@@ -15,6 +15,32 @@ export class RestaurantImagesRepository {
       .where(eq(restaurants.id, id))
       .limit(1);
     return !!restaurant;
+  }
+
+  async publishedRestaurantExists(id: string) {
+    const [restaurant] = await this.db
+      .select({ id: restaurants.id })
+      .from(restaurants)
+      .where(and(eq(restaurants.id, id), eq(restaurants.isPublished, true)))
+      .limit(1);
+    return !!restaurant;
+  }
+
+  listPublished(restaurantId: string) {
+    return this.db
+      .select({
+        id: restaurantImages.id,
+        restaurantId: restaurantImages.restaurantId,
+        imageUrl: restaurantImages.imageUrl,
+        altText: restaurantImages.altText,
+        sortOrder: restaurantImages.sortOrder,
+        isCover: restaurantImages.isCover,
+        createdAt: restaurantImages.createdAt,
+      })
+      .from(restaurantImages)
+      .innerJoin(restaurants, eq(restaurantImages.restaurantId, restaurants.id))
+      .where(and(eq(restaurantImages.restaurantId, restaurantId), eq(restaurants.isPublished, true)))
+      .orderBy(desc(restaurantImages.isCover), asc(restaurantImages.sortOrder), asc(restaurantImages.createdAt), asc(restaurantImages.id));
   }
 
   async create(values: typeof restaurantImages.$inferInsert) {

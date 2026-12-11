@@ -20,6 +20,8 @@ export class AuthService {
       const user = await this.users.create({
         email: input.email,
         displayName: input.email.split('@')[0],
+        avatarUrl:
+          'https://pub-0c6b55d55ad44a84b7b68a69d41e6896.r2.dev/default_avatar.png',
         passwordHash: await this.passwords.hash(input.password),
       });
       return {
@@ -28,7 +30,10 @@ export class AuthService {
       };
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException('Email is already registered');
+        throw new ConflictException({
+          code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+          message: 'Email is already registered',
+        });
       }
       throw error;
     }
@@ -41,7 +46,10 @@ export class AuthService {
       found?.passwordHash,
     );
     if (!valid || !found) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException({
+        code: 'AUTH_INVALID_CREDENTIALS',
+        message: 'Invalid email or password',
+      });
     }
 
     if (found.passwordHash && this.passwords.needsRehash(found.passwordHash)) {
@@ -56,6 +64,14 @@ export class AuthService {
       user,
       ...(await this.tokens.issue(user.id, { method: 'password' })),
     };
+  }
+
+  refresh(refreshToken: string) {
+    return this.tokens.refresh(refreshToken);
+  }
+
+  signOut(userId: string) {
+    return this.tokens.revokeAll(userId);
   }
 
   private isUniqueViolation(error: unknown): boolean {

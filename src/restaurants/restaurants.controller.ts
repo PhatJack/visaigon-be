@@ -13,14 +13,16 @@ import { Can } from '@nestjs/authorization';
 import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminPolicy } from '../auth/admin.policy.js';
-import type { PaginationQueryDto } from '../common/pagination/pagination.dto.js';
 import {
   createRestaurantSchema,
   restaurantAdminListSchema,
+  restaurantAdminPageSchema,
   restaurantListSchema,
   updateRestaurantSchema,
   type CreateRestaurant,
   type RestaurantAdminListQuery,
+  type RestaurantAdminPageQuery,
+  type RestaurantListQuery,
   type UpdateRestaurant,
 } from './restaurants.schemas.js';
 import { RestaurantsService } from './restaurants.service.js';
@@ -45,6 +47,17 @@ export class RestaurantsController {
     return this.restaurants.list(query, true);
   }
 
+  @Get('admin/list')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Tìm kiếm danh sách nhà hàng quản trị' })
+  listAdminPage(
+    @Query({ schema: restaurantAdminPageSchema })
+    query: RestaurantAdminPageQuery,
+  ) {
+    return this.restaurants.listAdminPage(query);
+  }
+
   @Get('admin/:id')
   @ApiBearerAuth()
   @ApiOperation({
@@ -64,8 +77,26 @@ export class RestaurantsController {
     description:
       'Trả về các nhà hàng đã xuất bản cùng URL ảnh bìa coverImageUrl; ảnh bìa được chọn từ ảnh đánh dấu isCover hoặc ảnh đầu tiên theo thứ tự. Hỗ trợ page (mặc định 1) và limit (mặc định 10, tối đa 100); response gồm items và meta.',
   })
-  list(@Query({ schema: restaurantListSchema }) query: PaginationQueryDto) {
+  list(@Query({ schema: restaurantListSchema }) query: RestaurantListQuery) {
     return this.restaurants.listPaginated(query);
+  }
+
+  @Public()
+  @Get('search-options')
+  @ApiOperation({ summary: 'Danh mục bộ lọc tìm nhà hàng' })
+  searchOptions() {
+    return this.restaurants.searchOptions();
+  }
+
+  @Public()
+  @Get('wards/random')
+  @ApiOperation({
+    summary: 'Lấy ngẫu nhiên các phường có nhà hàng đã xuất bản',
+    description:
+      'Trả về tối đa 7 phường ngẫu nhiên có ít nhất một nhà hàng đã xuất bản, kèm số lượng nhà hàng.',
+  })
+  randomWardsWithRestaurants() {
+    return this.restaurants.listRandomWardsWithRestaurants();
   }
 
   @Public()
@@ -73,7 +104,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Lấy chi tiết nhà hàng',
     description:
-      'Trả về thông tin nhà hàng đã xuất bản theo slug, bao gồm URL ảnh bìa coverImageUrl.',
+      'Trả về nhà hàng đã xuất bản, ảnh bìa, openingTime/closingTime và danh sách menuItems.',
   })
   findBySlug(@Param('slug') slug: string) {
     return this.restaurants.findBySlug(slug);
@@ -84,7 +115,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Tạo nhà hàng',
     description:
-      'Dành cho admin; tạo nhà hàng mới từ dữ liệu hợp lệ trong request body.',
+      'Dành cho admin; tạo nhà hàng với giờ mở/đóng theo cặp và menuItems (name, description, price) tùy chọn, cùng tagIds và amenityIds.',
   })
   @Can(AdminPolicy, 'admin')
   create(@Body({ schema: createRestaurantSchema }) body: CreateRestaurant) {
@@ -96,7 +127,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Cập nhật nhà hàng',
     description:
-      'Dành cho admin; cập nhật thông tin hoặc trạng thái xuất bản của nhà hàng theo UUID.',
+      'Dành cho admin; cập nhật nhà hàng. Giờ mở/đóng gửi theo cặp, hoặc cả hai null để xóa. Bỏ menuItems để giữ món cũ; gửi [] để xóa hết; gửi danh sách để thay thế trong cùng transaction.',
   })
   @Can(AdminPolicy, 'admin')
   update(

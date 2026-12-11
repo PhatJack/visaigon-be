@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
@@ -16,9 +16,13 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
-import { TagsModule } from './tags/tags.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
+import { TagsModule } from './catalog/catalog.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ResponseEnvelopeInterceptor } from './common/response/response-envelope.interceptor.js';
+import { ApiExceptionFilter } from './common/response/api-exception.filter.js';
+import { parseTokenTtlMs } from './auth/token-ttl.js';
+import { AdminRestaurantsModule } from './admin-restaurants/admin-restaurants.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -39,15 +43,29 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthenticationModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        accessToken: {
-          key: config.getOrThrow<string>('JWT_SECRET'),
-          ttl: '15m',
-          issuer: 'visaigon-be',
-          audience: 'visaigon-fe',
-        },
-        refreshToken: false,
-      }),
+      useFactory: (config: ConfigService) => {
+        const accessTokenTtl = parseTokenTtlMs(
+          config.getOrThrow<string>('ACCESS_TOKEN_TTL_MS'),
+          'ACCESS_TOKEN_TTL_MS',
+        );
+        const refreshTokenTtl = parseTokenTtlMs(
+          config.getOrThrow<string>('REFRESH_TOKEN_TTL_MS'),
+          'REFRESH_TOKEN_TTL_MS',
+        );
+
+        return {
+          accessToken: {
+            key: config.getOrThrow<string>('JWT_SECRET'),
+            ttl: accessTokenTtl,
+            issuer: 'visaigon-be',
+            audience: 'visaigon-fe',
+          },
+          refreshToken: {
+            ttl: refreshTokenTtl,
+            absoluteTtl: refreshTokenTtl,
+          },
+        };
+      },
     }),
     AuthModule,
     RateLimitModule,
@@ -57,12 +75,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ReviewsModule,
     FavouritesModule,
     TagsModule,
+    CategoriesModule,
     StorageModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: createStorageOptions,
     }),
     RestaurantImagesModule,
+    AdminRestaurantsModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
@@ -75,6 +95,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],
 })

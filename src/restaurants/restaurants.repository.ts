@@ -1,12 +1,63 @@
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, getTableColumns, gt, sql } from 'drizzle-orm';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  getTableColumns,
+  gt,
+  ilike,
+  inArray,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { restaurantImages, restaurants } from '../db/schema.js';
+import {
+  catalog,
+  categories,
+  restaurantCategories,
+  restaurantCatalog,
+  restaurantImages,
+  restaurantMenuItems,
+  restaurants,
+  wards,
+} from '../db/schema.js';
+import type {
+  CreateRestaurant,
+  UpdateRestaurant,
+  RestaurantListQuery,
+} from './restaurants.schemas.js';
 
 @Injectable()
 export class RestaurantsRepository {
   constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+
+  async listAdminPage(
+    page: number,
+    limit: number,
+    search: string,
+    status: 'all' | 'published' | 'draft',
+  ) {
+    const conditions = [];
+    if (search)
+      conditions.push(
+        ilike(restaurants.name, `%${search.replace(/[\\%_]/g, '\\$&')}%`),
+      );
+    if (status !== 'all')
+      conditions.push(eq(restaurants.isPublished, status === 'published'));
+    const where = and(...conditions);
+    const [items, [result]] = await Promise.all([
+      this.db
+        .select(this.restaurantWithCoverImage())
+        .from(restaurants)
+        .where(where)
+        .orderBy(asc(restaurants.id))
+        .limit(limit)
+        .offset((page - 1) * limit),
+      this.db.select({ total: count() }).from(restaurants).where(where),
+    ]);
+    return { items, total: result?.total ?? 0 };
+  }
 
   list(limit: number, after?: string, publishedOnly = true) {
     const conditions = [];
@@ -20,23 +71,64 @@ export class RestaurantsRepository {
       .limit(limit);
   }
 
-  async listPaginated(page: number, limit: number) {
+  async listPaginated(page: number, limit: number, query: RestaurantListQuery = { page, limit, search: '', amenityIds: [], tagIds: [], categoryIds: [] }) {
     const conditions = [eq(restaurants.isPublished, true)];
+    if (query.search) conditions.push(ilike(restaurants.name, `%${query.search.replace(/[\\%_]/g, '\\$&')}%`));
+    if (query.wardId) conditions.push(eq(restaurants.wardId, query.wardId));
+    for (const [ids, type] of [[query.amenityIds, 'AMENITY'], [query.tagIds, 'TAG']] as const) {
+      if (ids.length) conditions.push(sql`exists (select 1 from ${restaurantCatalog} inner join ${catalog} on ${catalog.id} = ${restaurantCatalog.catalogId} where ${restaurantCatalog.restaurantId} = ${restaurants.id} and ${catalog.type} = ${type} and ${inArray(catalog.id, ids)})`);
+    }
+    if (query.categoryIds.length) conditions.push(sql`exists (select 1 from ${restaurantCategories} where ${restaurantCategories.restaurantId} = ${restaurants.id} and ${inArray(restaurantCategories.categoryId, query.categoryIds)})`);
+    const distance = query.latitude !== undefined && query.longitude !== undefined
+      ? sql<number>`(6371.0088 * 2 * asin(sqrt(least(1.0, greatest(0.0, power(sin(radians((${restaurants.latitude}::double precision - ${query.latitude}) / 2)), 2) + cos(radians(${query.latitude})) * cos(radians(${restaurants.latitude}::double precision)) * power(sin(radians((${restaurants.longitude}::double precision - ${query.longitude}) / 2)), 2))))))`
+      : undefined;
+    if (distance) conditions.push(sql`${restaurants.latitude} between -90 and 90 and ${restaurants.longitude} between -180 and 180 and ${distance} <= 5`);
     const where = and(...conditions);
     const offset = (page - 1) * limit;
 
     const [items, [countResult]] = await Promise.all([
       this.db
-        .select(this.restaurantWithCoverImage())
+        .select({ ...this.restaurantWithCoverImage(), ...(distance ? { distanceKm: distance } : {}) })
         .from(restaurants)
         .where(where)
-        .orderBy(asc(restaurants.id))
+        .orderBy(...(distance ? [asc(distance), asc(restaurants.id)] : [asc(restaurants.id)]))
         .limit(limit)
         .offset(offset),
       this.db.select({ total: count() }).from(restaurants).where(where),
     ]);
 
     return { items, total: countResult?.total ?? 0 };
+  }
+
+  async searchOptions() {
+    const [areas, entries, categoryItems] = await Promise.all([
+      this.db.select({ id: wards.id, code: wards.code, label: wards.fullName }).from(wards).orderBy(asc(wards.fullName), asc(wards.id)),
+      this.db.select({ id: catalog.id, label: catalog.label, type: catalog.type }).from(catalog).orderBy(asc(catalog.label), asc(catalog.id)),
+      this.db.select({ id: categories.id, label: categories.label }).from(categories).orderBy(asc(categories.label), asc(categories.id)),
+    ]);
+    return { wards: areas, categories: categoryItems, amenities: entries.filter((item) => item.type === 'AMENITY'), tags: entries.filter((item) => item.type === 'TAG') };
+  }
+
+  listRandomWardsWithRestaurants(limit = 7) {
+    return this.db
+      .select({
+        id: wards.id,
+        name: wards.name,
+        fullName: wards.fullName,
+        typeLabel: wards.typeLabel,
+        restaurantCount: sql<number>`count(${restaurants.id})::int`,
+      })
+      .from(wards)
+      .innerJoin(
+        restaurants,
+        and(
+          eq(restaurants.wardId, wards.id),
+          eq(restaurants.isPublished, true),
+        ),
+      )
+      .groupBy(wards.id)
+      .orderBy(sql`random()`)
+      .limit(limit);
   }
 
   async findBySlug(slug: string, publishedOnly = true) {
@@ -50,7 +142,9 @@ export class RestaurantsRepository {
         ),
       )
       .limit(1);
-    return restaurant ?? null;
+    return restaurant
+      ? { ...restaurant, menuItems: await this.listMenuItems(restaurant.id) }
+      : null;
   }
 
   async findById(id: string) {
@@ -68,41 +162,173 @@ export class RestaurantsRepository {
       .from(restaurants)
       .where(eq(restaurants.id, id))
       .limit(1);
-    return restaurant ?? null;
+    return restaurant
+      ? { ...restaurant, menuItems: await this.listMenuItems(restaurant.id) }
+      : null;
+  }
+
+  private listMenuItems(restaurantId: string) {
+    return this.db
+      .select()
+      .from(restaurantMenuItems)
+      .where(eq(restaurantMenuItems.restaurantId, restaurantId))
+      .orderBy(asc(restaurantMenuItems.name), asc(restaurantMenuItems.id));
   }
 
   private restaurantWithCoverImage() {
+    const coverImage = this.db
+      .select({ imageUrl: restaurantImages.imageUrl })
+      .from(restaurantImages)
+      .where(eq(restaurantImages.restaurantId, restaurants.id))
+      .orderBy(
+        sql`${restaurantImages.isCover} desc nulls last`,
+        asc(restaurantImages.sortOrder),
+        asc(restaurantImages.createdAt),
+        asc(restaurantImages.id),
+      )
+      .limit(1);
+
     return {
       ...getTableColumns(restaurants),
-      coverImageUrl: sql<string | null>`(
-        select ${restaurantImages.imageUrl}
-        from ${restaurantImages}
-        where ${restaurantImages.restaurantId} = ${restaurants.id}
-        order by
-          ${restaurantImages.isCover} desc,
-          ${restaurantImages.sortOrder} asc,
-          ${restaurantImages.createdAt} asc,
-          ${restaurantImages.id} asc
-        limit 1
-      )`,
+      coverImageUrl: sql<string | null>`(${coverImage})`,
     };
   }
 
-  async create(values: typeof restaurants.$inferInsert) {
-    const [restaurant] = await this.db
-      .insert(restaurants)
-      .values(values)
-      .returning();
-    return restaurant;
+  async create({
+    categoryIds = [],
+    tagIds = [],
+    amenityIds = [],
+    menuItems = [],
+    ...values
+  }: CreateRestaurant) {
+    return this.db.transaction(async (tx) => {
+      const ids = [...tagIds, ...amenityIds];
+      if (ids.length) {
+        const found = await tx
+          .select({ id: catalog.id, type: catalog.type })
+          .from(catalog)
+          .where(inArray(catalog.id, ids))
+          .for('share');
+        const types = new Map(found.map((item) => [item.id, item.type]));
+        if (
+          tagIds.some((id) => types.get(id) !== 'TAG') ||
+          amenityIds.some((id) => types.get(id) !== 'AMENITY')
+        ) {
+          throw new BadRequestException('Invalid tag or amenity');
+        }
+      }
+      if (categoryIds.length) {
+        const found = await tx.select({ id: categories.id }).from(categories)
+          .where(inArray(categories.id, categoryIds)).for('share');
+        if (found.length !== categoryIds.length) throw new BadRequestException('Invalid category');
+      }
+      const [restaurant] = await tx
+        .insert(restaurants)
+        .values(values)
+        .returning();
+      if (ids.length) {
+        await tx.insert(restaurantCatalog).values(
+          ids.map((catalogId) => ({
+            restaurantId: restaurant.id,
+            catalogId,
+          })),
+        );
+      }
+      if (categoryIds.length) {
+        await tx.insert(restaurantCategories).values(
+          categoryIds.map((categoryId) => ({ restaurantId: restaurant.id, categoryId })),
+        );
+      }
+      if (menuItems.length) {
+        await tx
+          .insert(restaurantMenuItems)
+          .values(
+            menuItems.map((item) => ({ ...item, restaurantId: restaurant.id })),
+          );
+      }
+      return restaurant;
+    });
   }
 
-  async update(id: string, values: Partial<typeof restaurants.$inferInsert>) {
-    const [restaurant] = await this.db
-      .update(restaurants)
-      .set({ ...values, updatedAt: new Date() })
-      .where(eq(restaurants.id, id))
-      .returning();
-    return restaurant ?? null;
+  async update(
+    id: string,
+    { tagIds, amenityIds, categoryIds, menuItems, ...values }: UpdateRestaurant,
+  ) {
+    return this.db.transaction(async (tx) => {
+      // Updating first locks the restaurant row until all catalog changes commit.
+      const [restaurant] = await tx
+        .update(restaurants)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(restaurants.id, id))
+        .returning();
+      if (!restaurant) return null;
+
+      const ids = [...(tagIds ?? []), ...(amenityIds ?? [])];
+      if (ids.length) {
+        const found = await tx
+          .select({ id: catalog.id, type: catalog.type })
+          .from(catalog)
+          .where(inArray(catalog.id, ids))
+          .for('share');
+        const types = new Map(found.map((item) => [item.id, item.type]));
+        if (
+          tagIds?.some((catalogId) => types.get(catalogId) !== 'TAG') ||
+          amenityIds?.some((catalogId) => types.get(catalogId) !== 'AMENITY')
+        ) {
+          throw new BadRequestException('Invalid tag or amenity');
+        }
+      }
+
+      if (categoryIds?.length) {
+        const found = await tx.select({ id: categories.id }).from(categories)
+          .where(inArray(categories.id, categoryIds)).for('share');
+        if (found.length !== categoryIds.length) throw new BadRequestException('Invalid category');
+      }
+
+      const replacedTypes: ('TAG' | 'AMENITY')[] = [];
+      if (tagIds !== undefined) replacedTypes.push('TAG');
+      if (amenityIds !== undefined) replacedTypes.push('AMENITY');
+      if (replacedTypes.length) {
+        await tx
+          .delete(restaurantCatalog)
+          .where(
+            and(
+              eq(restaurantCatalog.restaurantId, id),
+              inArray(
+                restaurantCatalog.catalogId,
+                tx
+                  .select({ id: catalog.id })
+                  .from(catalog)
+                  .where(inArray(catalog.type, replacedTypes)),
+              ),
+            ),
+          );
+      }
+      if (ids.length) {
+        await tx
+          .insert(restaurantCatalog)
+          .values(ids.map((catalogId) => ({ restaurantId: id, catalogId })));
+      }
+      if (categoryIds !== undefined) {
+        await tx.delete(restaurantCategories).where(eq(restaurantCategories.restaurantId, id));
+        if (categoryIds.length) {
+          await tx.insert(restaurantCategories).values(
+            categoryIds.map((categoryId) => ({ restaurantId: id, categoryId })),
+          );
+        }
+      }
+      if (menuItems !== undefined) {
+        await tx
+          .delete(restaurantMenuItems)
+          .where(eq(restaurantMenuItems.restaurantId, id));
+        if (menuItems.length) {
+          await tx
+            .insert(restaurantMenuItems)
+            .values(menuItems.map((item) => ({ ...item, restaurantId: id })));
+        }
+      }
+      return restaurant;
+    });
   }
 
   async delete(id: string) {
@@ -111,5 +337,12 @@ export class RestaurantsRepository {
       .where(eq(restaurants.id, id))
       .returning({ id: restaurants.id });
     return restaurant ?? null;
+  }
+
+  listImageKeys(id: string) {
+    return this.db
+      .select({ storageKey: restaurantImages.storageKey })
+      .from(restaurantImages)
+      .where(eq(restaurantImages.restaurantId, id));
   }
 }

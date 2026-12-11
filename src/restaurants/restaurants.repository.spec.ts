@@ -1,4 +1,7 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { restaurantListSchema } from './restaurants.schemas.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
+import { drizzle } from 'drizzle-orm/node-postgres';
 
 function createQueryBuilder<T>(result: T, terminal: 'where' | 'offset') {
   const builder = {
@@ -21,13 +24,25 @@ function createQueryBuilder<T>(result: T, terminal: 'where' | 'offset') {
 }
 
 describe('RestaurantsRepository.listPaginated', () => {
+  it('builds a correlated cover image query with a stable fallback order', () => {
+    const repository = new RestaurantsRepository(drizzle.mock());
+    const { sql } = repository.list(10).toSQL();
+
+    expect(sql).toMatch(/"restaurant_images"\."restaurant_id" = "restaurants"\."id"/);
+    expect(sql).toMatch(/"is_cover" desc nulls last/i);
+    expect(sql).toMatch(/"sort_order" asc, "restaurant_images"\."created_at" asc, "restaurant_images"\."id" asc/i);
+    expect(sql).toMatch(/limit \$1\)/i);
+  });
+
   it('uses offset pagination and the same published filter for list and count', async () => {
     const items = [];
+    const coverQuery = createQueryBuilder([], 'offset');
     const listQuery = createQueryBuilder(items, 'offset');
     const countQuery = createQueryBuilder([{ total: 23 }], 'where');
     const db = {
       select: vi
         .fn()
+        .mockReturnValueOnce(coverQuery)
         .mockReturnValueOnce(listQuery)
         .mockReturnValueOnce(countQuery),
     };
@@ -44,5 +59,24 @@ describe('RestaurantsRepository.listPaginated', () => {
     expect(listQuery.where.mock.calls[0][0]).toBe(
       countQuery.where.mock.calls[0][0],
     );
+  });
+});
+
+describe('restaurant category search', () => {
+  it('filters both rows and count through the separate category links without multiplying restaurants', async () => {
+    const categoryId = 'b87c8ff5-02e1-4e66-b8be-d977dd2d2ba4';
+    const listQuery = createQueryBuilder([], 'offset');
+    const countQuery = createQueryBuilder([{ total: 0 }], 'where');
+    const db = { select: vi.fn()
+      .mockReturnValueOnce(createQueryBuilder([], 'offset'))
+      .mockReturnValueOnce(listQuery).mockReturnValueOnce(countQuery) };
+    const repo = new RestaurantsRepository(db as never);
+    await repo.listPaginated(1, 10, restaurantListSchema.parse({ categoryIds: categoryId }));
+    const where = listQuery.where.mock.calls[0][0];
+    const query = new PgDialect().sqlToQuery(where);
+    expect(query.sql).toMatch(/exists \(select 1 from "restaurant_categories"/);
+    expect(query.sql).not.toContain('catalog');
+    expect(query.params).toEqual([true, categoryId]);
+    expect(countQuery.where.mock.calls[0][0]).toBe(where);
   });
 });

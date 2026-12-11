@@ -10,7 +10,18 @@ export class FavouritesService {
   ) {}
 
   list() {
-    return this.favourites.list(this.context.requireUser().id);
+    return this.listByUser(this.context.requireUser().id);
+  }
+
+  listByUser(userId: string) {
+    return this.favourites.list(userId);
+  }
+
+  async status(restaurantId: string) {
+    const userId = this.context.requireUser().id;
+    return {
+      isFavourite: await this.favourites.exists(userId, restaurantId),
+    };
   }
 
   async add(restaurantId: string) {

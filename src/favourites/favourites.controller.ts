@@ -7,6 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FavouritesService } from './favourites.service.js';
 
@@ -24,6 +25,16 @@ export class FavouritesController {
   })
   list() {
     return this.favourites.list();
+  }
+
+  @Get(':restaurantId')
+  @ApiOperation({
+    summary: 'Kiểm tra trạng thái yêu thích của một nhà hàng',
+    description:
+      'Trả về isFavourite theo nhà hàng và tài khoản đang đăng nhập.',
+  })
+  status(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.favourites.status(restaurantId);
   }
 
   @Post(':restaurantId')
@@ -44,5 +55,18 @@ export class FavouritesController {
   })
   remove(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
     return this.favourites.remove(restaurantId);
+  }
+}
+
+@Controller('users/profiles/:userId/favourites')
+@ApiTags('Yêu thích')
+export class PublicFavouritesController {
+  constructor(private readonly favourites: FavouritesService) {}
+
+  @Public()
+  @Get()
+  @ApiOperation({ summary: 'Quán đã lưu công khai của một người dùng' })
+  list(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.favourites.listByUser(userId);
   }
 }

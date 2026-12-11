@@ -7,22 +7,68 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AdminPolicy } from '../auth/admin.policy.js';
 import {
   createReviewSchema,
+  adminReviewsQuerySchema,
+  type AdminReviewsQuery,
   updateReviewSchema,
   type CreateReview,
   type UpdateReview,
 } from './reviews.schemas.js';
 import { ReviewsService } from './reviews.service.js';
+import {
+  paginationQuerySchema,
+  type PaginationQueryDto,
+} from '../common/pagination/pagination.dto.js';
 
 @Controller()
 @ApiTags('Đánh giá')
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
+
+  @Get('users/me/reviews')
+  @Can.Anyone()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Danh sách đánh giá của tôi' })
+  listMine(
+    @Query({ schema: paginationQuerySchema }) query: PaginationQueryDto,
+  ) {
+    return this.reviews.listMine(query);
+  }
+
+  @Public()
+  @Get('users/profiles/:userId/reviews')
+  @ApiOperation({ summary: 'Đánh giá công khai của một người dùng' })
+  listByUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query({ schema: paginationQuerySchema }) query: PaginationQueryDto,
+  ) {
+    return this.reviews.listByUser(userId, query);
+  }
+
+  @Get('reviews/admin/list')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Tìm kiếm đánh giá cho quản trị viên' })
+  listAdmin(
+    @Query({ schema: adminReviewsQuerySchema }) query: AdminReviewsQuery,
+  ) {
+    return this.reviews.listAdmin(query);
+  }
+
+  @Delete('reviews/admin/:id')
+  @Can(AdminPolicy, 'admin')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xóa đánh giá bởi quản trị viên' })
+  deleteAdmin(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reviews.deleteAdmin(id);
+  }
 
   @Public()
   @Get('restaurants/:restaurantId/reviews')
