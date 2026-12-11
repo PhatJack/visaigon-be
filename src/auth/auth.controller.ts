@@ -25,6 +25,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   getRefreshTokenCookie,
   REFRESH_TOKEN_COOKIE,
+  IS_LOGGED_IN_COOKIE,
 } from './auth-cookie.js';
 import { parseTokenTtlMs } from './token-ttl.js';
 import {
@@ -100,6 +101,7 @@ export class AuthController {
   ) {
     const refreshToken = getRefreshTokenCookie(request.headers.cookie);
     if (!refreshToken) {
+      this.clearTokenCookies(response);
       throw new UnauthorizedException({
         code: 'AUTH_REFRESH_TOKEN_MISSING',
         message: 'Refresh token is missing',
@@ -171,11 +173,21 @@ export class AuthController {
     response.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
       ...cookieBase,
       path: `/${API_PREFIX}/auth`,
-      maxAge: parseTokenTtlMs(
-        this.config.getOrThrow<string>('REFRESH_TOKEN_TTL_MS'),
-        'REFRESH_TOKEN_TTL_MS',
-      ),
+      maxAge: this.getSessionMaxAge() * 1000,
     });
+    response.cookie(IS_LOGGED_IN_COOKIE, 'true', {
+      ...cookieBase,
+      httpOnly: false,
+      path: '/',
+      maxAge: this.getSessionMaxAge() * 1000,
+    });
+  }
+
+  private getSessionMaxAge() {
+    return Math.floor(parseTokenTtlMs(
+      this.config.getOrThrow<string>('REFRESH_TOKEN_TTL_MS'),
+      'REFRESH_TOKEN_TTL_MS',
+    ) / 1000);
   }
 
   private clearTokenCookies(response: Response) {
@@ -191,6 +203,11 @@ export class AuthController {
     response.clearCookie(REFRESH_TOKEN_COOKIE, {
       ...cookieBase,
       path: `/${API_PREFIX}/auth`,
+    });
+    response.clearCookie(IS_LOGGED_IN_COOKIE, {
+      ...cookieBase,
+      httpOnly: false,
+      path: '/',
     });
   }
 }
