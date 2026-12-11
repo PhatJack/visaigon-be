@@ -7,6 +7,7 @@ import { DrizzleModule } from '@nestjs/drizzle';
 import { createObserveModule } from '@nestjs/observe';
 import { StorageModule } from '@nestjs/storage';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import * as schema from './db/schema.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { RestaurantImagesModule } from './restaurant-images/restaurant-images.module.js';
@@ -38,6 +39,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       useFactory: (config: ConfigService) => ({
         drizzle,
         connection: config.getOrThrow<string>('DATABASE_URL'),
+        schema,
       }),
     }),
     AuthenticationModule.forRootAsync({

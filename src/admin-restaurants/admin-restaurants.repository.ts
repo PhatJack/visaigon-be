@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, eq } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import { restaurantImages, restaurants, wards } from '../db/schema.js';
 
 @Injectable()
 export class AdminRestaurantsRepository {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(@InjectDrizzle() private readonly db: Database) {}
   listWards() {
     return this.db
       .select()

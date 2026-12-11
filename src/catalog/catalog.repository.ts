@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, eq, ilike, sql } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import { catalog, restaurantCatalog, restaurants } from '../db/schema.js';
 import type {
   CatalogQuery,
@@ -12,7 +12,7 @@ import type {
 type CatalogType = 'TAG' | 'AMENITY';
 @Injectable()
 export class TagsRepository {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(@InjectDrizzle() private readonly db: Database) {}
   listRandomTags() {
     return this.db
       .select({ id: catalog.id, label: catalog.label, icon: catalog.icon })

@@ -2,7 +2,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import type { AdminUsersQuery, UpdateUserRole } from './users.schemas.js';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Database } from '../db/database.js';
 import {
   restaurantFavourites,
   restaurants,
@@ -23,7 +23,7 @@ const publicColumns = {
 
 @Injectable()
 export class UsersRepository {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(@InjectDrizzle() private readonly db: Database) {}
 
   async listAdmin({ page, limit, search, role }: AdminUsersQuery) {
     const term = `%${search.replace(/[\\%_]/g, '\\$&')}%`;

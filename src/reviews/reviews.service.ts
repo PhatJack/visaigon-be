@@ -50,8 +50,22 @@ export class ReviewsService {
       throw new NotFoundException('Review not found');
   }
 
-  list(restaurantId: string) {
-    return this.reviews.listForRestaurant(restaurantId);
+  async list(restaurantId: string, query: PaginationQueryDto) {
+    if (!(await this.reviews.restaurantIsPublished(restaurantId))) {
+      throw new NotFoundException('Restaurant not found');
+    }
+    const { items, total, averageRating } =
+      await this.reviews.listForRestaurant(restaurantId, query);
+    return {
+      items,
+      averageRating,
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
   }
 
   async create(restaurantId: string, input: CreateReview) {
