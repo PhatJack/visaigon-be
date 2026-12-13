@@ -60,7 +60,7 @@ describe('Google authorization code sign-in (e2e)', () => {
     const response = await request(app.getHttpServer()).get('/v1/auth/google').expect(302);
     const url = new URL(response.headers.location);
     const cookies = response.headers['set-cookie'] as unknown as string[];
-    const cookie = cookies.find((value) => value.startsWith('vsg_google_oauth='))!;
+    const cookie = cookies.find((value) => value.startsWith('adt_google_oauth='))!;
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Path=/v1/auth/google');
@@ -92,7 +92,7 @@ describe('Google authorization code sign-in (e2e)', () => {
       expect.stringContaining('adt_access_token=access-token;'),
       expect.stringContaining('adt_refresh_token=refresh-token;'),
       expect.stringContaining('isloggedIn=true;'),
-      expect.stringContaining('vsg_google_oauth=;'),
+      expect.stringContaining('adt_google_oauth=;'),
     ]));
   });
 

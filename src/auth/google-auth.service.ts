@@ -6,7 +6,7 @@ import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
 import { GoogleIdentitiesRepository } from './google-identities.repository.js';
 
-export const GOOGLE_OAUTH_COOKIE = 'vsg_google_oauth';
+export const GOOGLE_OAUTH_COOKIE = 'adt_google_oauth';
 export const GOOGLE_OAUTH_TTL_MS = 10 * 60 * 1000;
 const transactionSchema = z.object({
   state: z.string().min(1),
