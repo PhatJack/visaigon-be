@@ -129,6 +129,32 @@ export const users = pgTable('users', {
     .defaultNow(),
 }).enableRLS();
 
+export const userIdentities = pgTable(
+  'user_identities',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text().notNull(),
+    // Google stores the verified ID token's sub claim here, not the email.
+    providerUserId: text('provider_user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_identities_provider_user_id_uq').on(
+      table.provider,
+      table.providerUserId,
+    ),
+    index('user_identities_user_id_idx').on(table.userId),
+  ],
+).enableRLS();
+
 export const refreshTokenFamilies = pgTable(
   'refresh_token_families',
   {
@@ -327,10 +353,18 @@ export const restaurantMenuItemsRelations = relations(
 );
 
 export const usersRelations = relations(users, ({ many }) => ({
+  identities: many(userIdentities),
   reviews: many(reviews),
   favourites: many(restaurantFavourites),
   refreshTokenFamilies: many(refreshTokenFamilies),
   refreshTokens: many(refreshTokens),
+}));
+
+export const userIdentitiesRelations = relations(userIdentities, ({ one }) => ({
+  user: one(users, {
+    fields: [userIdentities.userId],
+    references: [users.id],
+  }),
 }));
 
 export const reviewsRelations = relations(reviews, ({ one }) => ({
@@ -403,6 +437,8 @@ export type RestaurantImage = typeof restaurantImages.$inferSelect;
 export type NewRestaurantImage = typeof restaurantImages.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type UserIdentity = typeof userIdentities.$inferSelect;
+export type NewUserIdentity = typeof userIdentities.$inferInsert;
 export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type RestaurantFavourite = typeof restaurantFavourites.$inferSelect;

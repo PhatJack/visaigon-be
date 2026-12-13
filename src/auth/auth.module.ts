@@ -4,10 +4,12 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthProvider } from './jwt-auth.provider.js';
 import { DrizzleRefreshTokenStore } from './drizzle-refresh-token.store.js';
+import { GoogleAuthService } from './google-auth.service.js';
+import { GoogleIdentitiesRepository } from './google-identities.repository.js';
 
 @Module({
   imports: [UsersModule],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthProvider, DrizzleRefreshTokenStore],
+  providers: [AuthService, JwtAuthProvider, DrizzleRefreshTokenStore, GoogleAuthService, GoogleIdentitiesRepository],
 })
 export class AuthModule {}
