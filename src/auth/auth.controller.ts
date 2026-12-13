@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -20,6 +22,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { API_PREFIX } from '../common/api-prefix.js';
 import { AuthService } from './auth.service.js';
+import { GoogleAuthService, GOOGLE_OAUTH_COOKIE, GOOGLE_OAUTH_TTL_MS } from './google-auth.service.js';
+import { GoogleEmailConflictError } from './google-identities.repository.js';
 import type { AuthUser } from './auth.types.js';
 import {
   ACCESS_TOKEN_COOKIE,
@@ -42,7 +46,62 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService,
+    private readonly google: GoogleAuthService,
   ) {}
+
+  @Get('google')
+  @ApiOperation({ summary: 'Bắt đầu đăng nhập bằng Google' })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  googleLogin(@Res() response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    try {
+      const { url, cookie } = this.google.start();
+      response.cookie(GOOGLE_OAUTH_COOKIE, cookie, {
+        ...this.googleCookieOptions(),
+        maxAge: GOOGLE_OAUTH_TTL_MS,
+      });
+      response.redirect(302, url);
+    } catch {
+      response.redirect(302, this.googleFailureUrl('unavailable'));
+    }
+  }
+
+  @Get('google/callback')
+  @ApiOperation({ summary: 'Xử lý callback đăng nhập Google' })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async googleCallback(
+    @Query() query: Record<string, unknown>,
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.clearCookie(GOOGLE_OAUTH_COOKIE, this.googleCookieOptions());
+    try {
+      const result = await this.google.finish(query, request.headers.cookie);
+      this.setTokenCookies(response, result.accessToken, result.refreshToken, result.expiresIn);
+      response.redirect(302, new URL('/', this.config.getOrThrow<string>('APP_URL')).toString());
+    } catch (error) {
+      const code = error instanceof GoogleEmailConflictError ? 'email_exists' : 'failed';
+      response.redirect(302, this.googleFailureUrl(code));
+    }
+  }
+
+  private googleCookieOptions() {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      path: `/${API_PREFIX}/auth/google`,
+    };
+  }
+
+  private googleFailureUrl(code: string) {
+    const url = new URL('/login', this.config.getOrThrow<string>('APP_URL'));
+    url.searchParams.set('google_error', code);
+    return url.toString();
+  }
 
   @Post('register')
   @ApiOperation({

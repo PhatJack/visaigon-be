@@ -16,6 +16,8 @@ import { AuthModule } from '../src/auth/auth.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { DrizzleRefreshTokenStore } from '../src/auth/drizzle-refresh-token.store.js';
 import { UsersRepository } from '../src/users/users.repository.js';
+import { GoogleIdentitiesRepository } from '../src/auth/google-identities.repository.js';
+import { PasswordResetRepository } from '../src/auth/password-reset.repository.js';
 
 describe('Auth flow (e2e)', () => {
   let app: INestApplication<App>;
@@ -81,6 +83,10 @@ describe('Auth flow (e2e)', () => {
     })
       .overrideProvider(UsersRepository)
       .useValue(users)
+      .overrideProvider(GoogleIdentitiesRepository)
+      .useValue({ resolveUser: vi.fn() })
+      .overrideProvider(PasswordResetRepository)
+      .useValue({})
       .overrideProvider(PasswordHasher)
       .useValue(hasher)
       .overrideProvider(DrizzleRefreshTokenStore)
