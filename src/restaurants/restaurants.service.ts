@@ -7,7 +7,10 @@ import { createPaginatedResponse } from '../common/pagination/pagination.utils.j
 import type { PaginatedResponse } from '../common/pagination/pagination.types.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
 import { InjectDisk, StorageDisk } from '@nestjs/storage';
-import type { RestaurantWithCoverImage } from './restaurants.types.js';
+import type {
+  RestaurantSitemapItem,
+  RestaurantWithCoverImage,
+} from './restaurants.types.js';
 import type {
   CreateRestaurant,
   RestaurantAdminListQuery,
@@ -19,6 +22,14 @@ import type {
 @Injectable()
 export class RestaurantsService {
   constructor(private readonly restaurants: RestaurantsRepository, @InjectDisk('photos') private readonly photos: StorageDisk) {}
+
+  async listSitemap(): Promise<RestaurantSitemapItem[]> {
+    const restaurants = await this.restaurants.listSitemap();
+    return restaurants.map(({ slug, updatedAt }) => ({
+      slug,
+      updatedAt: updatedAt.toISOString(),
+    }));
+  }
 
   list(query: RestaurantAdminListQuery, admin = false) {
     return this.restaurants.list(query.limit, query.after, !admin);

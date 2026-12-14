@@ -32,6 +32,13 @@ import type {
 export class RestaurantsRepository {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
+  listSitemap() {
+    return this.db
+      .select({ slug: restaurants.slug, updatedAt: restaurants.updatedAt })
+      .from(restaurants)
+      .where(eq(restaurants.isPublished, true))
+  }
+
   async listAdminPage(
     page: number,
     limit: number,
