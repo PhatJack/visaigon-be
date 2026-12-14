@@ -82,6 +82,17 @@ export class RestaurantsController {
   }
 
   @Public()
+  @Get('sitemap')
+  @ApiOperation({
+    summary: 'Dữ liệu sitemap nhà hàng',
+    description:
+      'Chỉ trả slug và updatedAt của toàn bộ nhà hàng đã xuất bản (isPublished = true).',
+  })
+  listSitemap() {
+    return this.restaurants.listSitemap();
+  }
+
+  @Public()
   @Get('search-options')
   @ApiOperation({ summary: 'Danh mục bộ lọc tìm nhà hàng' })
   searchOptions() {
