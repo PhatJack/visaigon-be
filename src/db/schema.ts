@@ -129,6 +129,27 @@ export const users = pgTable('users', {
     .defaultNow(),
 }).enableRLS();
 
+export const feedbacks = pgTable(
+  'feedbacks',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    content: text().notNull(),
+    contact: text(),
+    pageUrl: text('page_url'),
+    status: text().$type<'new' | 'in_progress' | 'resolved'>().notNull().default('new'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('feedbacks_status_check', sql`${table.status} in ('new', 'in_progress', 'resolved')`),
+    check('feedbacks_content_length_check', sql`char_length(btrim(${table.content})) between 10 and 5000`),
+    check('feedbacks_contact_length_check', sql`char_length(${table.contact}) <= 255`),
+    index('feedbacks_created_at_idx').on(table.createdAt),
+    index('feedbacks_status_created_at_idx').on(table.status, table.createdAt),
+  ],
+).enableRLS();
+
 export const userIdentities = pgTable(
   'user_identities',
   {

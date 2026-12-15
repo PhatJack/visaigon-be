@@ -16,6 +16,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { UsersModule } from './users/users.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { FeedbacksModule } from './feedbacks/feedbacks.module.js';
 import { FavouritesModule } from './favourites/favourites.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { TagsModule } from './catalog/catalog.module.js';
@@ -75,6 +76,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     RestaurantsModule,
     ReviewsModule,
+    FeedbacksModule,
     FavouritesModule,
     TagsModule,
     CategoriesModule,

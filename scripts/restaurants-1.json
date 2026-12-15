@@ -1,0 +1,79 @@
+[
+  {
+    "ten": "Nhà Hàng Con Gà Mái",
+    "dia_chi": "Số 181 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "07:30 - 21:30",
+    "so_dien_thoai": "0905 486 146",
+    "website": null
+  },
+  {
+    "ten": "Hủ Tiếu Nam Vang Tường Phát",
+    "dia_chi": "Số 727 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "05:30 - 22:00",
+    "so_dien_thoai": "0908 726 947",
+    "website": "http://hutieunamvangtuongphat.com/"
+  },
+  {
+    "ten": "Lẩu ếch Sáu Hiếu 2",
+    "dia_chi": "Số 49 Đường số 14, Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "10:00 - 22:00",
+    "so_dien_thoai": "0794 409 975 & 0903 770 675",
+    "website": null
+  },
+  {
+    "ten": "Mì vịt tiềm - A Cón",
+    "dia_chi": "Số 557 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "06:30 - 21:00",
+    "so_dien_thoai": "028 3894 3008",
+    "website": null
+  },
+  {
+    "ten": "Lẩu Tôm Đồng Quê",
+    "dia_chi": "Số 740 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": null,
+    "so_dien_thoai": "0937 999 941",
+    "website": "https://tomdongque1.com/"
+  },
+  {
+    "ten": "BreadTalk",
+    "dia_chi": "Số 56 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh; Tầng 1, L1-11 Vincom Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "08:00 - 22:00",
+    "so_dien_thoai": "028 3894 6595",
+    "website": "https://breadtalkvietnam.com/"
+  },
+  {
+    "ten": "Gogi House",
+    "dia_chi": "B1-06 Vincom Quang Trung, số 190 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "10:00 - 21:30",
+    "so_dien_thoai": "1900 6622",
+    "website": "https://gogi.com.vn/"
+  },
+  {
+    "ten": "King BBQ - Vua Nướng Hàn Quốc",
+    "dia_chi": "B1-11 Vincom Quang Trung, số 190 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "10:00 - 22:00",
+    "so_dien_thoai": "1900 234 546",
+    "website": "https://kingbbq.vn/"
+  },
+  {
+    "ten": "Bò tơ Nhân Phát",
+    "dia_chi": "Số 1058 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "11:00 - 23:00",
+    "so_dien_thoai": "0888 350 325",
+    "website": "https://botonhanphat.vn/"
+  },
+  {
+    "ten": "Kichi - Kichi",
+    "dia_chi": "Số 1 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "10:00 - 21:00",
+    "so_dien_thoai": "1900 6622",
+    "website": "https://kichi.com.vn/"
+  },
+  {
+    "ten": "Quán Ăn Bún Đậu NÀNG MƠ",
+    "dia_chi": "Số 852 Quang Trung, Phường Thông Tây Hội, TP. Hồ Chí Minh",
+    "gio_mo_cua": "09:00 - 21:00",
+    "so_dien_thoai": "0904 380 907",
+    "website": null
+  }
+]
