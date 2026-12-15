@@ -1,0 +1,705 @@
+[
+  {
+    "sourceId": "3003",
+    "name": "Shang Garden - Tôn Thất Tùng",
+    "slug": "shang-garden-ton-that-tung",
+    "description": "Nhà hàng món Hoa với dimsum, vịt quay và không gian tiệc riêng.",
+    "address": "1A Tôn Thất Tùng, P. Phạm Ngũ Lão, Q. 1, TP. Hồ Chí Minh",
+    "minPrice": 350000,
+    "maxPrice": 500000,
+    "categories": [
+      "chinese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair",
+      "wifi",
+      "air-conditioning",
+      "credit-card",
+      "vat-invoice",
+      "event-decoration"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "friday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "08:00",
+          "close": "14:30"
+        },
+        {
+          "open": "17:30",
+          "close": "22:30"
+        }
+      ]
+    },
+    "latitude": "10.76931",
+    "longitude": "106.68916",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-shang-garden-ton-that-tung-3003",
+    "isPublished": false
+  },
+  {
+    "sourceId": "4515",
+    "name": "Phố 79 - Phạm Ngọc Thạch",
+    "slug": "pho-79-pham-ngoc-thach",
+    "description": "Nhà hàng món Việt cao cấp, có sảnh tiệc và sân thượng.",
+    "address": "5 Phạm Ngọc Thạch, Phường Xuân Hòa, TP. Hồ Chí Minh",
+    "minPrice": 399000,
+    "maxPrice": 699000,
+    "categories": [
+      "vietnamese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair",
+      "outdoor-seating",
+      "car-parking",
+      "motorbike-parking"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "friday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "09:30",
+          "close": "23:30"
+        }
+      ]
+    },
+    "latitude": "10.7817841111705",
+    "longitude": "106.696475172212",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/pho-79-pham-ngoc-thach-4515",
+    "isPublished": false
+  },
+  {
+    "sourceId": "3925",
+    "name": "Ẩm Thực Quê Nhà - Thành Thái",
+    "slug": "am-thuc-que-nha-thanh-thai",
+    "description": "Nhà hàng món Việt với không gian mang phong cách miền Tây Nam Bộ.",
+    "address": "05 Thành Thái, P.14, Q.10, TP. Hồ Chí Minh",
+    "minPrice": 250000,
+    "maxPrice": 350000,
+    "categories": [
+      "vietnamese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair",
+      "outdoor-seating",
+      "kids-play-area",
+      "car-parking",
+      "motorbike-parking"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "10:00",
+          "close": "23:00"
+        }
+      ]
+    },
+    "latitude": "10.769184",
+    "longitude": "106.666164",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/am-thuc-que-nha-thanh-thai-3925",
+    "isPublished": false
+  },
+  {
+    "sourceId": "3189",
+    "name": "Saigon 3 - Tú Xương",
+    "slug": "saigon-3-tu-xuong",
+    "description": "Nhà hàng phục vụ điểm tâm và các món ăn Trung Hoa.",
+    "address": "9A Tú Xương, P. Xuân Hòa, Q. 3, TP. Hồ Chí Minh",
+    "minPrice": 150000,
+    "maxPrice": 300000,
+    "categories": [
+      "chinese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "06:30",
+          "close": "22:00"
+        }
+      ]
+    },
+    "latitude": "10.783766",
+    "longitude": "106.6896721",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-saigon-3-tu-xuong-3189",
+    "isPublished": false
+  },
+  {
+    "sourceId": "3002",
+    "name": "Shang Garden - Nguyễn Khắc Viện",
+    "slug": "shang-garden-nguyen-khac-vien",
+    "description": "Nhà hàng món Hoa với thiết kế sân vườn và nội thất trang nhã.",
+    "address": "23 Nguyễn Khắc Viện, P. Tân Phú, Q. 7, TP. Hồ Chí Minh",
+    "minPrice": 350000,
+    "maxPrice": 500000,
+    "categories": [
+      "chinese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair",
+      "wifi",
+      "air-conditioning",
+      "credit-card",
+      "vat-invoice",
+      "event-decoration"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "11:00",
+          "close": "14:00"
+        },
+        {
+          "open": "17:30",
+          "close": "22:00"
+        }
+      ]
+    },
+    "latitude": "10.72728",
+    "longitude": "106.72014",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-shang-garden-nguyen-khac-vien-3002",
+    "isPublished": false
+  },
+  {
+    "sourceId": "709",
+    "name": "Ẩm Thực Sân Vườn Mái Lá - Đường số 36",
+    "slug": "am-thuc-san-vuon-mai-la-duong-so-36",
+    "description": "Nhà hàng món Việt trong khuôn viên sân vườn ven sông.",
+    "address": "1D Đường số 36, P. Tân Quy, Q. 7, TP. Hồ Chí Minh",
+    "minPrice": 150000,
+    "maxPrice": 250000,
+    "categories": [
+      "vietnamese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ]
+    },
+    "latitude": "10.741461",
+    "longitude": "106.708837",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/am-thuc-san-vuon-mai-la-duong-so-36-709",
+    "isPublished": false
+  },
+  {
+    "sourceId": "1600",
+    "name": "Tân Hải Vân - Nguyễn Trãi",
+    "slug": "tan-hai-van-nguyen-trai",
+    "description": "Nhà hàng món Hoa phục vụ xuyên ngày, phù hợp với gia đình và nhóm khách.",
+    "address": "158-164 Nguyễn Trãi, P. Bến Thành, Q. 1, TP. Hồ Chí Minh",
+    "minPrice": 250000,
+    "maxPrice": 350000,
+    "categories": [
+      "chinese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "friday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "00:00",
+          "close": "23:59"
+        }
+      ]
+    },
+    "latitude": "10.76914",
+    "longitude": "106.690128",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-tan-hai-van-nguyen-trai-1600",
+    "isPublished": false
+  },
+  {
+    "sourceId": "1430",
+    "name": "Hoàng Yến Cuisine - Ngô Đức Kế",
+    "slug": "hoang-yen-cuisine-ngo-duc-ke",
+    "description": "Nhà hàng chuyên món Việt truyền thống từ ba miền.",
+    "address": "07-09 Ngô Đức Kế, P. Bến Nghé, Q. 1, TP. Hồ Chí Minh",
+    "minPrice": 350000,
+    "maxPrice": 500000,
+    "categories": [
+      "vietnamese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      ]
+    },
+    "latitude": "10.772252",
+    "longitude": "106.7043",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-hoang-yen-ngo-duc-ke-1430",
+    "isPublished": false
+  },
+  {
+    "sourceId": "1428",
+    "name": "Hoàng Yến Cuisine - Hai Bà Trưng",
+    "slug": "hoang-yen-cuisine-hai-ba-trung",
+    "description": "Nhà hàng phục vụ ẩm thực Việt Nam theo hình thức gọi món.",
+    "address": "148 Hai Bà Trưng, P. Đa Kao, Q. 1, TP. Hồ Chí Minh",
+    "minPrice": 350000,
+    "maxPrice": 500000,
+    "categories": [
+      "vietnamese"
+    ],
+    "utilities": [
+      "private-room",
+      "baby-chair"
+    ],
+    "openingHours": {
+      "monday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "tuesday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "wednesday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "thursday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "friday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "saturday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ],
+      "sunday": [
+        {
+          "open": "10:00",
+          "close": "22:00"
+        }
+      ]
+    },
+    "latitude": "10.784911",
+    "longitude": "106.695898",
+    "phone": null,
+    "website": null,
+    "wardId": null,
+    "coverImageUrl": null,
+    "images": [],
+    "menu": null,
+    "sourceUrl": "https://pasgo.vn/nha-hang/nha-hang-hoang-yen-hai-ba-trung-1428",
+    "isPublished": false
+  }
+]
