@@ -10,6 +10,7 @@ describe('standalone categories queries', () => {
     expect(query.sql).toContain('"categories"');
     expect(query.sql).toContain('"is_published"');
     expect(query.sql).not.toContain('catalog');
+    expect(query.sql).not.toContain('"icon"');
     expect(query.params).toEqual([id, true]);
   });
   it('allows admin to read categories for unpublished restaurants', () => {

@@ -311,11 +311,15 @@ export const categories = pgTable(
   {
     id: uuid().defaultRandom().primaryKey(),
     label: text().notNull(),
-    icon: text(),
+    slug: text().notNull(),
+    image: text(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('categories_label_uq').on(table.label)],
+  (table) => [
+    uniqueIndex('categories_label_uq').on(table.label),
+    uniqueIndex('categories_slug_uq').on(table.slug),
+  ],
 ).enableRLS();
 
 export const restaurantCategories = pgTable(
