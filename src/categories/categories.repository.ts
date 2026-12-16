@@ -18,7 +18,8 @@ export class CategoriesRepository {
         .select({
           id: categories.id,
           label: categories.label,
-          icon: categories.icon,
+          slug: categories.slug,
+          image: categories.image,
           createdAt: categories.createdAt,
           updatedAt: categories.updatedAt,
           restaurantCount: sql<number>`(select count(*)::int from ${restaurantCategories} where ${restaurantCategories.categoryId} = ${categories.id})`,
@@ -61,7 +62,8 @@ export class CategoriesRepository {
         id: categories.id,
         restaurantId: restaurantCategories.restaurantId,
         label: categories.label,
-        icon: categories.icon,
+        slug: categories.slug,
+        image: categories.image,
       })
       .from(restaurantCategories)
       .innerJoin(categories, eq(categories.id, restaurantCategories.categoryId))

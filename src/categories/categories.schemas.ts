@@ -6,14 +6,13 @@ export const categoryQuerySchema = paginationQuerySchema.extend({
 });
 export const categorySchema = z.strictObject({
   label: z.string().trim().min(1).max(100),
-  icon: z
+  slug: z
     .string()
     .trim()
     .min(1)
-    .max(100)
-    .regex(/^[A-Z][A-Za-z0-9]*$/)
-    .nullable()
-    .optional(),
+    .max(220)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  image: z.string().nullable().optional(),
 });
 export type CategoryQuery = z.infer<typeof categoryQuerySchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;

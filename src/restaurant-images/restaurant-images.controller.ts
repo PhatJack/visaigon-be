@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   Param,
@@ -20,20 +19,17 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import {
-  InjectDisk,
-  serveFile,
-  StorageDisk,
-  uploadToDisk,
-  type StoredUpload,
-} from '@nestjs/storage';
+import { InjectDisk, serveFile, StorageDisk } from '@nestjs/storage';
 import type { Request, Response } from 'express';
 import { AdminPolicy } from '../auth/admin.policy.js';
 import { RestaurantImagesService } from './restaurant-images.service.js';
+import {
+  ImageUploadService,
+  type ImageUpload,
+} from './image-upload.service.js';
 import { SkipResponseEnvelope } from '../common/response/response-envelope.interceptor.js';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Controller('restaurants')
 @ApiTags('Ảnh nhà hàng')
@@ -41,6 +37,7 @@ export class RestaurantImagesController {
   constructor(
     private readonly images: RestaurantImagesService,
     @InjectDisk('photos') private readonly photos: StorageDisk,
+    private readonly uploads: ImageUploadService,
   ) {}
 
   @Post('menu-image')
@@ -57,20 +54,12 @@ export class RestaurantImagesController {
   @ApiOperation({ summary: 'Tải ảnh thực đơn lên trước khi lưu nhà hàng' })
   @UseInterceptors(
     FileInterceptor('image', {
-      storage: uploadToDisk({
-        disk: 'photos',
-        contentTypes: IMAGE_TYPES,
-        cacheControl: 'public, max-age=31536000, immutable',
-      }),
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     }),
   )
-  uploadMenu(@UploadedFile() file: StoredUpload | undefined) {
-    if (!file) {
-      throw new BadRequestException('Attach an image using the "image" field');
-    }
-
-    return { imageUrl: this.photos.url(file.key) };
+  async uploadMenu(@UploadedFile() file: ImageUpload | undefined) {
+    const stored = await this.uploads.store(file);
+    return { imageUrl: this.photos.url(stored.key) };
   }
 
   @Public()
@@ -103,27 +92,19 @@ export class RestaurantImagesController {
   @ApiOperation({
     summary: 'Tải ảnh nhà hàng lên',
     description:
-      'Dành cho admin; tải một ảnh JPEG, PNG hoặc WebP tối đa 5 MB lên R2 và lưu metadata ảnh cho nhà hàng.',
+      'Dành cho admin; nhận ảnh JPEG, PNG hoặc WebP tối đa 5 MB, lưu dưới dạng WebP trên R2 và lưu metadata ảnh cho nhà hàng.',
   })
   @UseInterceptors(
     FileInterceptor('image', {
-      storage: uploadToDisk({
-        disk: 'photos',
-        contentTypes: IMAGE_TYPES,
-        cacheControl: 'public, max-age=31536000, immutable',
-      }),
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     }),
   )
-  upload(
+  async upload(
     @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
-    @UploadedFile() file: StoredUpload | undefined,
+    @UploadedFile() file: ImageUpload | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException('Attach an image using the "image" field');
-    }
-
-    return this.images.add(restaurantId, file);
+    const stored = await this.uploads.store(file);
+    return this.images.add(restaurantId, stored);
   }
 }
 
@@ -133,6 +114,15 @@ export class RestaurantImagesController {
 @SkipResponseEnvelope()
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
+
+  @Get('categories/:key')
+  serveCategory(
+    @Param('key') key: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.serve(`categories/${key}`, req, res);
+  }
 
   @Get(':key')
   @ApiOperation({

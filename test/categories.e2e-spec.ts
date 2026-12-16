@@ -6,6 +6,11 @@ import { AuthenticationModule, TokenService } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
+import sharp from 'sharp';
+import { LocalDisk, StorageModule } from '@nestjs/storage';
+import { LocalPhotosController } from '../src/restaurant-images/restaurant-images.controller.js';
 import type { App } from 'supertest/types.js';
 import { JwtAuthProvider } from '../src/auth/jwt-auth.provider.js';
 import { UsersRepository } from '../src/users/users.repository.js';
@@ -38,12 +43,26 @@ const users = new Map([
   ],
 ]);
 describe('Category authorization', () => {
+  const photos = new LocalDisk({
+    root: '.tmp/category-images-e2e',
+    publicUrl: 'https://photos.example',
+  });
+  const put = vi.spyOn(photos, 'put').mockImplementation(async (key, body) => ({
+    key,
+    size: (body as Buffer).length,
+    contentType: 'image/webp',
+  }));
   let app: INestApplication<App>;
   let admin: string;
   let user: string;
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      controllers: [LocalPhotosController],
       imports: [
+        StorageModule.forRoot({
+          default: 'photos',
+          disks: { photos },
+        }),
         AuthenticationModule.forRoot({
           accessToken: {
             key: 'visaigon-e2e-secret-with-at-least-32-bytes',
@@ -92,6 +111,86 @@ describe('Category authorization', () => {
   afterAll(async () => {
     await app.close();
   });
+  it('serves nested category image URLs when using local storage', async () => {
+    const buffer = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#ff0000' },
+    })
+      .webp()
+      .toBuffer();
+    const get = vi.spyOn(photos, 'get').mockResolvedValueOnce({
+      key: 'categories/photo.webp',
+      size: buffer.length,
+      contentType: 'image/webp',
+      lastModified: new Date(),
+      metadata: {},
+      body: Readable.from(buffer),
+    });
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/photos/categories/photo.webp')
+        .expect(200)
+        .expect('Content-Type', /image\/webp/);
+      expect(response.body).toEqual(buffer);
+      expect(get.mock.calls[0][0]).toBe('categories/photo.webp');
+    } finally {
+      get.mockRestore();
+    }
+  });
+  it('creates categories without requiring an image and accepts optional image updates', async () => {
+    await request(app.getHttpServer())
+      .post('/admin/categories')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ label: 'Bánh mì', slug: 'banh-mi' })
+      .expect(201)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ label: 'Bánh mì', slug: 'banh-mi' }),
+      );
+    await request(app.getHttpServer())
+      .patch(`/admin/categories/${itemId}`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({
+        label: 'Phở',
+        slug: 'pho',
+        image: 'https://photos.example/pho.webp',
+      })
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body.image).toBe('https://photos.example/pho.webp'),
+      );
+    await request(app.getHttpServer())
+      .patch(`/admin/categories/${itemId}`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ label: 'Phở', slug: 'pho', image: null })
+      .expect(200)
+      .expect(({ body }) => expect(body.image).toBeNull());
+  });
+  it('protects image uploads and stores WebP without a backend 2 MB limit', async () => {
+    await request(app.getHttpServer())
+      .post('/admin/categories/image')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/admin/categories/image')
+      .set('Authorization', `Bearer ${user}`)
+      .expect(403);
+    const buffer = await sharp(randomBytes(1000 * 1000 * 3), {
+      raw: { width: 1000, height: 1000, channels: 3 },
+    })
+      .png()
+      .toBuffer();
+    expect(buffer.length).toBeGreaterThan(2 * 1024 * 1024);
+    await request(app.getHttpServer())
+      .post('/admin/categories/image')
+      .set('Authorization', `Bearer ${admin}`)
+      .attach('image', buffer, 'category.png')
+      .expect(201)
+      .expect(({ body }) =>
+        expect(body.imageUrl).toMatch(
+          /^https:\/\/photos\.example\/categories\/[\da-f-]+\.webp$/,
+        ),
+      );
+    const stored = put.mock.calls.at(-1)![1] as Buffer;
+    expect((await sharp(stored).metadata()).format).toBe('webp');
+  });
   it('requires admin for managing and assigning categories', async () => {
     await request(app.getHttpServer()).get('/admin/categories').expect(401);
     await request(app.getHttpServer())
@@ -122,12 +221,12 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Phở', icon: 'Soup' })
+      .send({ label: 'Phở', slug: 'pho' })
       .expect(201);
     await request(app.getHttpServer())
       .patch(`/admin/categories/${itemId}`)
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Bún bò' })
+      .send({ label: 'Bún bò', slug: 'bun-bo' })
       .expect(200);
     await request(app.getHttpServer())
       .get(`/admin/restaurants/${adminId}/categories`)
@@ -157,6 +256,23 @@ describe('Category authorization', () => {
       .post('/admin/categories')
       .set('Authorization', `Bearer ${admin}`)
       .send({ label: '' })
+      .expect(400);
+  });
+  it.each([undefined, null, '', '   '])(
+    'rejects missing or blank category slug %s',
+    async (slug) => {
+      await request(app.getHttpServer())
+        .post('/admin/categories')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ label: 'Phở', slug })
+        .expect(400);
+    },
+  );
+  it('rejects the removed category icon field', async () => {
+    await request(app.getHttpServer())
+      .post('/admin/categories')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ label: 'Phở', slug: 'pho', icon: 'Soup' })
       .expect(400);
   });
 });

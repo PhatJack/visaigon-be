@@ -152,7 +152,7 @@ export class RestaurantsRepository {
         .from(catalog)
         .orderBy(asc(catalog.label), asc(catalog.id)),
       this.db
-        .select({ id: categories.id, label: categories.label })
+        .select({ id: categories.id, label: categories.label, slug: categories.slug, image: categories.image })
         .from(categories)
         .orderBy(asc(categories.label), asc(categories.id)),
     ]);
