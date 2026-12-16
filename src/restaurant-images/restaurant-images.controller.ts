@@ -115,6 +115,15 @@ export class RestaurantImagesController {
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
 
+  @Get('categories/:key')
+  serveCategory(
+    @Param('key') key: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.serve(`categories/${key}`, req, res);
+  }
+
   @Get(':key')
   @ApiOperation({
     summary: 'Xem ảnh theo khóa lưu trữ',

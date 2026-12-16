@@ -42,7 +42,7 @@ export class CategoryImagesController {
   @ApiOperation({ summary: 'Tải ảnh danh mục lên dưới dạng WebP' })
   @UseInterceptors(FileInterceptor('image', { limits: { files: 1 } }))
   async upload(@UploadedFile() file: ImageUpload | undefined) {
-    const stored = await this.uploads.store(file);
+    const stored = await this.uploads.store(file, 'categories');
     return { imageUrl: this.photos.url(stored.key) };
   }
 }

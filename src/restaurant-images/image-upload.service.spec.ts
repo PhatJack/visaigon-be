@@ -65,6 +65,15 @@ describe('ImageUploadService', () => {
     await service.store(file(buffer));
     expect(photos.put.mock.calls[0][1]).toBe(buffer);
   });
+  it('stores category images under the categories folder', async () => {
+    const buffer = await image().png().toBuffer();
+    const stored = await service.store(file(buffer), 'categories');
+    expect(stored.key).toMatch(/^categories\/[\da-f-]+\.webp$/);
+    expect(photos.put.mock.calls[0][0]).toBe(stored.key);
+    expect((await sharp(photos.put.mock.calls[0][1]).metadata()).format).toBe(
+      'webp',
+    );
+  });
 
   it('auto-orients JPEG images before conversion', async () => {
     const buffer = await image()

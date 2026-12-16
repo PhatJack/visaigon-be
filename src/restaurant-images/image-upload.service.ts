@@ -19,7 +19,10 @@ export interface ImageUpload {
 export class ImageUploadService {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
 
-  async store(file: ImageUpload | undefined): Promise<StoredUpload> {
+  async store(
+    file: ImageUpload | undefined,
+    folder = '',
+  ): Promise<StoredUpload> {
     if (!file) {
       throw new BadRequestException('Attach an image using the "image" field');
     }
@@ -46,7 +49,8 @@ export class ImageUploadService {
       throw new BadRequestException('Invalid or unsupported image');
     }
 
-    const key = `${randomUUID()}.webp`;
+    const filename = `${randomUUID()}.webp`;
+    const key = folder ? `${folder}/${filename}` : filename;
     const result = await this.photos.put(key, buffer, {
       contentType: 'image/webp',
       cacheControl: 'public, max-age=31536000, immutable',

@@ -7,8 +7,10 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { LocalDisk, StorageModule } from '@nestjs/storage';
+import { LocalPhotosController } from '../src/restaurant-images/restaurant-images.controller.js';
 import type { App } from 'supertest/types.js';
 import { JwtAuthProvider } from '../src/auth/jwt-auth.provider.js';
 import { UsersRepository } from '../src/users/users.repository.js';
@@ -55,6 +57,7 @@ describe('Category authorization', () => {
   let user: string;
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      controllers: [LocalPhotosController],
       imports: [
         StorageModule.forRoot({
           default: 'photos',
@@ -108,6 +111,31 @@ describe('Category authorization', () => {
   afterAll(async () => {
     await app.close();
   });
+  it('serves nested category image URLs when using local storage', async () => {
+    const buffer = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#ff0000' },
+    })
+      .webp()
+      .toBuffer();
+    const get = vi.spyOn(photos, 'get').mockResolvedValueOnce({
+      key: 'categories/photo.webp',
+      size: buffer.length,
+      contentType: 'image/webp',
+      lastModified: new Date(),
+      metadata: {},
+      body: Readable.from(buffer),
+    });
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/photos/categories/photo.webp')
+        .expect(200)
+        .expect('Content-Type', /image\/webp/);
+      expect(response.body).toEqual(buffer);
+      expect(get.mock.calls[0][0]).toBe('categories/photo.webp');
+    } finally {
+      get.mockRestore();
+    }
+  });
   it('creates categories without requiring an image and accepts optional image updates', async () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
@@ -157,7 +185,7 @@ describe('Category authorization', () => {
       .expect(201)
       .expect(({ body }) =>
         expect(body.imageUrl).toMatch(
-          /^https:\/\/photos\.example\/[\da-f-]+\.webp$/,
+          /^https:\/\/photos\.example\/categories\/[\da-f-]+\.webp$/,
         ),
       );
     const stored = put.mock.calls.at(-1)![1] as Buffer;
