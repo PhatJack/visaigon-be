@@ -8,6 +8,7 @@ describe('standalone categories queries', () => {
     const query = repo.listRestaurantCategories(id, true).toSQL();
     expect(query.sql).toContain('"restaurant_categories"');
     expect(query.sql).toContain('"categories"');
+    expect(query.sql).toContain('"categories"."type"');
     expect(query.sql).toContain('"is_published"');
     expect(query.sql).not.toContain('catalog');
     expect(query.sql).not.toContain('"icon"');

@@ -108,6 +108,8 @@ export class RestaurantsRepository {
     if (query.categoryIds.length)
       conditions.push(
         sql`exists (select 1 from ${restaurantCategories} where ${restaurantCategories.restaurantId} = ${restaurants.id} and ${inArray(restaurantCategories.categoryId, query.categoryIds)})`,
+        // OR within each category type; AND across the selected types.
+        sql`(select count(distinct ${categories.type}) from ${restaurantCategories} inner join ${categories} on ${categories.id} = ${restaurantCategories.categoryId} where ${restaurantCategories.restaurantId} = ${restaurants.id} and ${inArray(categories.id, query.categoryIds)}) = (select count(distinct ${categories.type}) from ${categories} where ${inArray(categories.id, query.categoryIds)})`,
       );
     const distance =
       query.latitude !== undefined && query.longitude !== undefined
@@ -152,7 +154,7 @@ export class RestaurantsRepository {
         .from(catalog)
         .orderBy(asc(catalog.label), asc(catalog.id)),
       this.db
-        .select({ id: categories.id, label: categories.label, slug: categories.slug, image: categories.image })
+        .select({ id: categories.id, type: categories.type, label: categories.label, slug: categories.slug, image: categories.image })
         .from(categories)
         .orderBy(asc(categories.label), asc(categories.id)),
     ]);

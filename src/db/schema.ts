@@ -310,6 +310,7 @@ export const categories = pgTable(
   'categories',
   {
     id: uuid().defaultRandom().primaryKey(),
+    type: text().$type<'DISH' | 'VENUE_TYPE' | 'SERVICE_STYLE'>().notNull(),
     label: text().notNull(),
     slug: text().notNull(),
     image: text(),
@@ -319,6 +320,7 @@ export const categories = pgTable(
   (table) => [
     uniqueIndex('categories_label_uq').on(table.label),
     uniqueIndex('categories_slug_uq').on(table.slug),
+    check('categories_type_check', sql`${table.type} in ('DISH', 'VENUE_TYPE', 'SERVICE_STYLE')`),
   ],
 ).enableRLS();
 

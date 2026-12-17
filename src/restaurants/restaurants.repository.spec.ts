@@ -88,7 +88,8 @@ describe('restaurant category search', () => {
     const query = new PgDialect().sqlToQuery(where);
     expect(query.sql).toMatch(/exists \(select 1 from "restaurant_categories"/);
     expect(query.sql).not.toContain('catalog');
-    expect(query.params).toEqual([true, categoryId]);
+    expect(query.sql.match(/count\(distinct "categories"\."type"\)/g)).toHaveLength(2);
+    expect(query.params).toEqual([true, categoryId, categoryId, categoryId]);
     expect(countQuery.where.mock.calls[0][0]).toBe(where);
   });
 });

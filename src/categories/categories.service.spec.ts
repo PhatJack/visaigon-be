@@ -18,20 +18,22 @@ describe('CategoriesService', () => {
     const repo = { updateCategory: vi.fn().mockResolvedValue(null) };
     const service = new CategoriesService(repo as never);
     await expect(
-      service.updateCategory('missing', { label: 'Phở', slug: 'pho' }),
+      service.updateCategory('missing', {
+        label: 'Phở',
+        slug: 'pho',
+        type: 'DISH',
+      }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
   it('returns a conflict when a category slug already exists', async () => {
     const repo = {
-      createCategory: vi
-        .fn()
-        .mockRejectedValue({
-          cause: { code: '23505', constraint: 'categories_slug_uq' },
-        }),
+      createCategory: vi.fn().mockRejectedValue({
+        cause: { code: '23505', constraint: 'categories_slug_uq' },
+      }),
     };
     const service = new CategoriesService(repo as never);
     await expect(
-      service.createCategory({ label: 'Phở khác', slug: 'pho' }),
+      service.createCategory({ label: 'Phở khác', slug: 'pho', type: 'DISH' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });
