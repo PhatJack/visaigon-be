@@ -12,6 +12,8 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
+import { measureQuery } from '../db/measure-query.js';
+import type { RestaurantExtras } from './restaurants.types.js';
 import {
   catalog,
   categories,
@@ -27,6 +29,9 @@ import type {
   UpdateRestaurant,
   RestaurantListQuery,
 } from './restaurants.schemas.js';
+
+// Keep the outer reference qualified inside aggregate SQL in a single-table SELECT.
+const outerRestaurantId = sql.raw('"restaurants"."id"');
 
 @Injectable()
 export class RestaurantsRepository {
@@ -189,8 +194,21 @@ export class RestaurantsRepository {
   }
 
   async findBySlug(slug: string, publishedOnly = true) {
-    const [restaurant] = await this.db
-      .select(this.restaurantWithCoverImage())
+    const query = this.db
+      .select({
+        ...this.restaurantWithCoverImage(),
+        menuItems: sql<(typeof restaurantMenuItems.$inferSelect)[]>`coalesce((
+          select json_agg(json_build_object(
+            'id', ${restaurantMenuItems.id},
+            'restaurantId', ${restaurantMenuItems.restaurantId},
+            'name', ${restaurantMenuItems.name},
+            'description', ${restaurantMenuItems.description},
+            'price', ${restaurantMenuItems.price}
+          ) order by ${restaurantMenuItems.name}, ${restaurantMenuItems.id})
+          from ${restaurantMenuItems}
+          where ${restaurantMenuItems.restaurantId} = ${outerRestaurantId}
+        ), '[]'::json)`,
+      })
       .from(restaurants)
       .where(
         and(
@@ -199,9 +217,32 @@ export class RestaurantsRepository {
         ),
       )
       .limit(1);
-    return restaurant
-      ? { ...restaurant, menuItems: await this.listMenuItems(restaurant.id) }
-      : null;
+    const [restaurant] = await measureQuery('restaurants.findBySlug', () => query);
+    return restaurant ?? null;
+  }
+
+  async findExtrasBySlug(slug: string) {
+    // Aggregate each relation separately to avoid multiplying rows across joins.
+    const catalogItems = (type: 'TAG' | 'AMENITY') => sql<RestaurantExtras['tags']>`coalesce((
+      select json_agg(json_build_object('id', ${catalog.id}, 'label', ${catalog.label}, 'icon', ${catalog.icon}) order by ${catalog.label}, ${catalog.id})
+      from ${restaurantCatalog} inner join ${catalog} on ${catalog.id} = ${restaurantCatalog.catalogId}
+      where ${restaurantCatalog.restaurantId} = ${outerRestaurantId} and ${catalog.type} = ${type}
+    ), '[]'::json)`;
+    const query = this.db
+      .select({
+        tags: catalogItems('TAG'),
+        amenities: catalogItems('AMENITY'),
+        categories: sql<RestaurantExtras['categories']>`coalesce((
+          select json_agg(json_build_object('id', ${categories.id}, 'type', ${categories.type}, 'label', ${categories.label}, 'slug', ${categories.slug}, 'image', ${categories.image}) order by ${categories.label}, ${categories.id})
+          from ${restaurantCategories} inner join ${categories} on ${categories.id} = ${restaurantCategories.categoryId}
+          where ${restaurantCategories.restaurantId} = ${outerRestaurantId}
+        ), '[]'::json)`,
+      })
+      .from(restaurants)
+      .where(and(eq(restaurants.slug, slug), eq(restaurants.isPublished, true)))
+      .limit(1);
+    const [extras] = await measureQuery('restaurants.findExtrasBySlug', () => query);
+    return extras ?? null;
   }
 
   async findById(id: string) {

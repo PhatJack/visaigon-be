@@ -9,6 +9,10 @@ import type { CategoryInput, CategoryQuery } from './categories.schemas.js';
 @Injectable()
 export class CategoriesService {
   constructor(private readonly repo: CategoriesRepository) {}
+
+  listDishCategories() {
+    return this.repo.listDishCategories();
+  }
   private async change<T>(task: () => Promise<T | null>) {
     try {
       const row = await task();

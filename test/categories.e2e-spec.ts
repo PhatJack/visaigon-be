@@ -80,6 +80,9 @@ describe('Category authorization', () => {
       .useValue({ findById: (id: string) => users.get(id) ?? null })
       .overrideProvider(CategoriesRepository)
       .useValue({
+        listDishCategories: () => [
+          { id: itemId, label: 'Phở', slug: 'pho', type: 'DISH', image: null },
+        ],
         listCategories: () => ({
           items: [{ id: itemId, label: 'Phở', type: 'DISH' }],
           total: 1,
@@ -110,6 +113,14 @@ describe('Category authorization', () => {
   });
   afterAll(async () => {
     await app.close();
+  });
+  it('allows anonymous access to all dish categories', async () => {
+    await request(app.getHttpServer())
+      .get('/categories/dishes')
+      .expect(200)
+      .expect([
+        { id: itemId, label: 'Phở', slug: 'pho', type: 'DISH', image: null },
+      ]);
   });
   it('serves nested category image URLs when using local storage', async () => {
     const buffer = await sharp({
