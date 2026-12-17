@@ -1,10 +1,17 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../common/pagination/pagination.dto.js';
 
+export const categoryTypeSchema = z.enum([
+  'DISH',
+  'VENUE_TYPE',
+  'SERVICE_STYLE',
+]);
 export const categoryQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).default(''),
+  type: categoryTypeSchema.optional(),
 });
 export const categorySchema = z.strictObject({
+  type: categoryTypeSchema,
   label: z.string().trim().min(1).max(100),
   slug: z
     .string()

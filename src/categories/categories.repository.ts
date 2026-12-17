@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, eq, ilike, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
+import { measureQuery } from '../db/measure-query.js';
 import { categories, restaurantCategories, restaurants } from '../db/schema.js';
 import type { CategoryInput, CategoryQuery } from './categories.schemas.js';
 
@@ -9,14 +10,34 @@ import type { CategoryInput, CategoryQuery } from './categories.schemas.js';
 export class CategoriesRepository {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  async listCategories({ page, limit, search }: CategoryQuery) {
-    const where = search
-      ? ilike(categories.label, `%${search.replace(/[\\%_]/g, '\\$&')}%`)
-      : undefined;
+  listDishCategories() {
+    return measureQuery('categories.listDishCategories', () =>
+      this.db
+        .select({
+          id: categories.id,
+          type: categories.type,
+          label: categories.label,
+          slug: categories.slug,
+          image: categories.image,
+        })
+        .from(categories)
+        .where(eq(categories.type, 'DISH'))
+        .orderBy(asc(categories.label), asc(categories.id)),
+    );
+  }
+
+  async listCategories({ page, limit, search, type }: CategoryQuery) {
+    const where = and(
+      type ? eq(categories.type, type) : undefined,
+      search
+        ? ilike(categories.label, `%${search.replace(/[\\%_]/g, '\\$&')}%`)
+        : undefined,
+    );
     const [items, [result]] = await Promise.all([
       this.db
         .select({
           id: categories.id,
+          type: categories.type,
           label: categories.label,
           slug: categories.slug,
           image: categories.image,
@@ -60,6 +81,7 @@ export class CategoriesRepository {
     return this.db
       .select({
         id: categories.id,
+        type: categories.type,
         restaurantId: restaurantCategories.restaurantId,
         label: categories.label,
         slug: categories.slug,

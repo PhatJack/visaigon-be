@@ -65,6 +65,12 @@ export class RestaurantsService {
     return restaurant;
   }
 
+  async findExtrasBySlug(slug: string) {
+    const extras = await this.restaurants.findExtrasBySlug(slug);
+    if (!extras) throw new NotFoundException('Restaurant not found');
+    return extras;
+  }
+
   async findAdminById(id: string) {
     const restaurant = await this.restaurants.findAdminById(id);
     if (!restaurant) throw new NotFoundException('Restaurant not found');

@@ -80,8 +80,11 @@ describe('Category authorization', () => {
       .useValue({ findById: (id: string) => users.get(id) ?? null })
       .overrideProvider(CategoriesRepository)
       .useValue({
+        listDishCategories: () => [
+          { id: itemId, label: 'Phở', slug: 'pho', type: 'DISH', image: null },
+        ],
         listCategories: () => ({
-          items: [{ id: itemId, label: 'Phở' }],
+          items: [{ id: itemId, label: 'Phở', type: 'DISH' }],
           total: 1,
         }),
         createCategory: (data: object) => ({ id: itemId, ...data }),
@@ -110,6 +113,14 @@ describe('Category authorization', () => {
   });
   afterAll(async () => {
     await app.close();
+  });
+  it('allows anonymous access to all dish categories', async () => {
+    await request(app.getHttpServer())
+      .get('/categories/dishes')
+      .expect(200)
+      .expect([
+        { id: itemId, label: 'Phở', slug: 'pho', type: 'DISH', image: null },
+      ]);
   });
   it('serves nested category image URLs when using local storage', async () => {
     const buffer = await sharp({
@@ -140,16 +151,21 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Bánh mì', slug: 'banh-mi' })
+      .send({ label: 'Bánh mì', type: 'DISH', slug: 'banh-mi' })
       .expect(201)
       .expect(({ body }) =>
-        expect(body).toMatchObject({ label: 'Bánh mì', slug: 'banh-mi' }),
+        expect(body).toMatchObject({
+          label: 'Bánh mì',
+          type: 'DISH',
+          slug: 'banh-mi',
+        }),
       );
     await request(app.getHttpServer())
       .patch(`/admin/categories/${itemId}`)
       .set('Authorization', `Bearer ${admin}`)
       .send({
         label: 'Phở',
+        type: 'DISH',
         slug: 'pho',
         image: 'https://photos.example/pho.webp',
       })
@@ -160,7 +176,7 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .patch(`/admin/categories/${itemId}`)
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Phở', slug: 'pho', image: null })
+      .send({ label: 'Phở', type: 'DISH', slug: 'pho', image: null })
       .expect(200)
       .expect(({ body }) => expect(body.image).toBeNull());
   });
@@ -200,7 +216,7 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Authorization', `Bearer ${user}`)
-      .send({ label: 'Phở' })
+      .send({ label: 'Phở', type: 'DISH' })
       .expect(403);
     await request(app.getHttpServer())
       .post(`/admin/restaurants/${adminId}/categories/${itemId}`)
@@ -214,6 +230,7 @@ describe('Category authorization', () => {
         expect(response.body.items[0]).toMatchObject({
           id: itemId,
           label: 'Phở',
+          type: 'DISH',
         }),
       );
   });
@@ -221,12 +238,12 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Phở', slug: 'pho' })
+      .send({ label: 'Phở', type: 'DISH', slug: 'pho' })
       .expect(201);
     await request(app.getHttpServer())
       .patch(`/admin/categories/${itemId}`)
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Bún bò', slug: 'bun-bo' })
+      .send({ label: 'Bún bò', type: 'DISH', slug: 'bun-bo' })
       .expect(200);
     await request(app.getHttpServer())
       .get(`/admin/restaurants/${adminId}/categories`)
@@ -245,6 +262,36 @@ describe('Category authorization', () => {
       .set('Authorization', `Bearer ${admin}`)
       .expect(200);
   });
+  it('creates and changes the category type', async () => {
+    await request(app.getHttpServer())
+      .post('/admin/categories')
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ label: 'Nhà hàng', slug: 'nha-hang', type: 'VENUE_TYPE' })
+      .expect(201)
+      .expect(({ body }) => expect(body.type).toBe('VENUE_TYPE'));
+    await request(app.getHttpServer())
+      .patch(`/admin/categories/${itemId}`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ label: 'Buffet', slug: 'buffet', type: 'SERVICE_STYLE' })
+      .expect(200)
+      .expect(({ body }) => expect(body.type).toBe('SERVICE_STYLE'));
+  });
+  it.each([undefined, null, '', 'TAG'])(
+    'rejects missing or invalid category type %s on create and update',
+    async (type) => {
+      for (const method of ['post', 'patch'] as const) {
+        await request(app.getHttpServer())
+          [method](
+            method === 'post'
+              ? '/admin/categories'
+              : `/admin/categories/${itemId}`,
+          )
+          .set('Authorization', `Bearer ${admin}`)
+          .send({ label: 'Phở', slug: 'pho', type })
+          .expect(400);
+      }
+    },
+  );
   it('allows public restaurant category lists and rejects invalid input', async () => {
     await request(app.getHttpServer())
       .get(`/restaurants/${adminId}/categories`)
@@ -264,7 +311,7 @@ describe('Category authorization', () => {
       await request(app.getHttpServer())
         .post('/admin/categories')
         .set('Authorization', `Bearer ${admin}`)
-        .send({ label: 'Phở', slug })
+        .send({ label: 'Phở', type: 'DISH', slug })
         .expect(400);
     },
   );
@@ -272,7 +319,7 @@ describe('Category authorization', () => {
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Authorization', `Bearer ${admin}`)
-      .send({ label: 'Phở', slug: 'pho', icon: 'Soup' })
+      .send({ label: 'Phở', type: 'DISH', slug: 'pho', icon: 'Soup' })
       .expect(400);
   });
 });

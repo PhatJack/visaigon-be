@@ -100,6 +100,13 @@ export class RestaurantsController {
   }
 
   @Public()
+  @Get(':slug/extras')
+  @ApiOperation({ summary: 'Tags, tiện ích và danh mục của quán đã xuất bản trong một request' })
+  findExtrasBySlug(@Param('slug') slug: string) {
+    return this.restaurants.findExtrasBySlug(slug);
+  }
+
+  @Public()
   @Get('wards/random')
   @ApiOperation({
     summary: 'Lấy ngẫu nhiên các phường có nhà hàng đã xuất bản',

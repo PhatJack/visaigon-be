@@ -25,6 +25,13 @@ import { CategoriesService } from './categories.service.js';
 @ApiTags('Danh mục quán')
 export class CategoriesController {
   constructor(private readonly service: CategoriesService) {}
+
+  @Public()
+  @Get('categories/dishes')
+  @ApiOperation({ summary: 'Tất cả danh mục món ăn (DISH), không phân trang' })
+  listDishCategories() {
+    return this.service.listDishCategories();
+  }
   @Get('admin/categories')
   @Can(AdminPolicy, 'admin')
   @ApiBearerAuth()

@@ -1,4 +1,4 @@
-import { type INestApplication } from '@nestjs/common';
+import { NotFoundException, type INestApplication } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Reflector } from '@nestjs/core';
@@ -12,7 +12,11 @@ import { RestaurantsService } from '../src/restaurants/restaurants.service.js';
 
 describe('Restaurant sitemap endpoint', () => {
   let app: INestApplication<App>;
-  const service = { listSitemap: vi.fn(), findBySlug: vi.fn() };
+  const service = {
+    listSitemap: vi.fn(),
+    findBySlug: vi.fn(),
+    findExtrasBySlug: vi.fn(),
+  };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -68,5 +72,23 @@ describe('Restaurant sitemap endpoint', () => {
     await request(app.getHttpServer())
       .get('/v1/restaurants/sitemap')
       .expect(500);
+  });
+
+  it('serves combined restaurant extras anonymously by slug', async () => {
+    const data = { tags: [], amenities: [], categories: [] };
+    service.findExtrasBySlug.mockResolvedValue(data);
+    await request(app.getHttpServer())
+      .get('/v1/restaurants/quan-thu/extras')
+      .expect(200)
+      .expect({ success: true, data });
+    expect(service.findExtrasBySlug).toHaveBeenCalledWith('quan-thu');
+    expect(service.findBySlug).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for absent or unpublished restaurant extras', async () => {
+    service.findExtrasBySlug.mockRejectedValue(new NotFoundException());
+    await request(app.getHttpServer())
+      .get('/v1/restaurants/missing/extras')
+      .expect(404);
   });
 });

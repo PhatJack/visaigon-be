@@ -162,6 +162,13 @@
       "when": 1797392037509,
       "tag": "0022_yellow_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797473929156,
+      "tag": "0023_category_type",
+      "breakpoints": true
     }
   ]
 }

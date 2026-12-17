@@ -88,7 +88,8 @@ describe('restaurant category search', () => {
     const query = new PgDialect().sqlToQuery(where);
     expect(query.sql).toMatch(/exists \(select 1 from "restaurant_categories"/);
     expect(query.sql).not.toContain('catalog');
-    expect(query.params).toEqual([true, categoryId]);
+    expect(query.sql.match(/count\(distinct "categories"\."type"\)/g)).toHaveLength(2);
+    expect(query.params).toEqual([true, categoryId, categoryId, categoryId]);
     expect(countQuery.where.mock.calls[0][0]).toBe(where);
   });
 });
@@ -98,27 +99,23 @@ describe('RestaurantsRepository.findBySlug', () => {
     const coverQuery = createQueryBuilder([], 'offset');
     const detailQuery = createQueryBuilder([], 'offset');
     detailQuery.limit.mockResolvedValue(rows);
-    const menuItems = [{ id: 'menu-item', name: 'Món ăn' }];
-    const menuQuery = createQueryBuilder([], 'offset');
-    menuQuery.orderBy.mockResolvedValue(menuItems);
     const db = {
       select: vi
         .fn()
         .mockReturnValueOnce(coverQuery)
-        .mockReturnValueOnce(detailQuery)
-        .mockReturnValueOnce(menuQuery),
+        .mockReturnValueOnce(detailQuery),
     };
     return {
       repository: new RestaurantsRepository(db as never),
       detailQuery,
       db,
-      menuItems,
     };
   }
 
-  it('returns core restaurant and menu items without bundling catalogs', async () => {
-    const { repository, detailQuery, menuItems } = setup([
-      { id: 'restaurant-id', slug: 'restaurant-slug' },
+  it('returns menu items in the core query without a subsequent database round trip', async () => {
+    const menuItems = [{ id: 'menu-item', name: 'Món ăn' }];
+    const { repository, detailQuery, db } = setup([
+      { id: 'restaurant-id', slug: 'restaurant-slug', menuItems },
     ]);
     await expect(repository.findBySlug('restaurant-slug')).resolves.toEqual({
       id: 'restaurant-id',
@@ -128,11 +125,47 @@ describe('RestaurantsRepository.findBySlug', () => {
     expect(
       new PgDialect().sqlToQuery(detailQuery.where.mock.calls[0][0]).params,
     ).toEqual(['restaurant-slug', true]);
+    // The first select builds the cover subquery; only the second is executed.
+    expect(db.select).toHaveBeenCalledTimes(2);
+    const projection = db.select.mock.calls[1][0] as { menuItems: Parameters<PgDialect['sqlToQuery']>[0] };
+    const menuSql = new PgDialect().sqlToQuery(projection.menuItems).sql;
+    expect(menuSql).toContain('json_agg');
+    expect(menuSql).toContain("'restaurantId'");
+    expect(menuSql).toContain("'[]'::json");
+    expect(menuSql).toContain('"restaurant_menu_items"."restaurant_id" = "restaurants"."id"');
   });
 
   it('returns null without querying menu items when the slug is missing', async () => {
     const { repository, db } = setup([]);
     await expect(repository.findBySlug('missing')).resolves.toBeNull();
     expect(db.select).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('RestaurantsRepository.findExtrasBySlug', () => {
+  it('preserves outer restaurant correlation in the final SQL sent to PostgreSQL', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const repo = new RestaurantsRepository(drizzle({ query } as never));
+    await repo.findBySlug('quan-thu');
+    await repo.findExtrasBySlug('quan-thu');
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][0].text).toContain('where "restaurant_id" = "restaurants"."id"');
+    expect(query.mock.calls[1][0].text.match(/where "restaurant_id" = "restaurants"\."id"/g)).toHaveLength(3);
+  });
+  it('loads public extras in a single query and keeps relations independent', async () => {
+    const extras = { tags: [], amenities: [], categories: [] };
+    const query = createQueryBuilder([], 'offset');
+    query.limit.mockResolvedValue([extras]);
+    const db = { select: vi.fn().mockReturnValue(query) };
+    const repo = new RestaurantsRepository(db as never);
+    expect(await repo.findExtrasBySlug('quan-thu')).toEqual(extras);
+    expect(db.select).toHaveBeenCalledTimes(1);
+    expect(new PgDialect().sqlToQuery(query.where.mock.calls[0][0]).params).toEqual(['quan-thu', true]);
+    const projection = db.select.mock.calls[0][0];
+    const dialect = new PgDialect();
+    expect(dialect.sqlToQuery(projection.tags).params).toEqual(['TAG']);
+    expect(dialect.sqlToQuery(projection.amenities).params).toEqual(['AMENITY']);
+    expect(dialect.sqlToQuery(projection.categories).sql).not.toContain('"restaurants_catalogs"');
+    expect(dialect.sqlToQuery(projection.tags).sql).not.toContain('"restaurant_categories"');
   });
 });
