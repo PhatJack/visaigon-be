@@ -3,7 +3,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PasswordHasher, TokenService } from '@nestjs/authentication';
+import { TokenService } from '@nestjs/authentication';
+import { PasswordHashService } from './password-hash.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { RegisterInput } from './auth.schemas.js';
 
@@ -11,7 +12,7 @@ import type { RegisterInput } from './auth.schemas.js';
 export class AuthService {
   constructor(
     private readonly users: UsersRepository,
-    private readonly passwords: PasswordHasher,
+    private readonly passwords: PasswordHashService,
     private readonly tokens: TokenService,
   ) {}
 
@@ -55,10 +56,11 @@ export class AuthService {
       });
     }
 
-    if (found.passwordHash && this.passwords.needsRehash(found.passwordHash)) {
+    if (found.passwordHash && this.passwords.needsRehash(found.passwordHash, input.password)) {
       await this.users.updatePasswordHash(
         found.id,
         await this.passwords.hash(input.password),
+        found.passwordHash,
       );
     }
 

@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { PasswordResetModule } from '../src/auth/password-reset.module.js';
+import { PasswordHashService } from '../src/auth/password-hash.service.js';
 import { PasswordResetRepository } from '../src/auth/password-reset.repository.js';
 import { ApiExceptionFilter } from '../src/common/response/api-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from '../src/common/response/response-envelope.interceptor.js';
@@ -17,6 +18,7 @@ import { ResponseEnvelopeInterceptor } from '../src/common/response/response-env
 describe('Resend password recovery without token storage (e2e)', () => {
   let app: INestApplication<App>;
   let config: ConfigService;
+  let passwords: PasswordHashService;
   const hasher = new PasswordHasher({ logN: 10 });
   const id = 'd51e62ef-6967-493e-b0af-a92ad08805d7';
   let account: { id: string; email: string; passwordHash: string | null };
@@ -70,6 +72,7 @@ describe('Resend password recovery without token storage (e2e)', () => {
       .useValue(hasher)
       .compile();
     config = module.get(ConfigService);
+    passwords = module.get(PasswordHashService);
     app = module.createNestApplication();
     app.setGlobalPrefix('v1');
     app.useGlobalPipes(new StandardSchemaValidationPipe());
@@ -138,10 +141,11 @@ describe('Resend password recovery without token storage (e2e)', () => {
       .send({ token, password: 'new-password' })
       .expect(200);
     expect(result.body).toEqual({ success: true, data: { reset: true } });
-    expect(await hasher.verify('new-password', account.passwordHash!)).toBe(
+    expect(account.passwordHash).toMatch(/^\$2b\$12\$/);
+    expect(await passwords.verify('new-password', account.passwordHash!)).toBe(
       true,
     );
-    expect(await hasher.verify('old-password', account.passwordHash!)).toBe(
+    expect(await passwords.verify('old-password', account.passwordHash!)).toBe(
       false,
     );
     await request(app.getHttpServer())

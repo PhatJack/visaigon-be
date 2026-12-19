@@ -4,13 +4,14 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { PasswordRecoveryService } from './password-reset.service.js';
+import { newPasswordSchema } from './auth.schemas.js';
 
 const forgotPasswordSchema = z.strictObject({
   email: z.email().trim().toLowerCase(),
 });
 const resetPasswordSchema = z.strictObject({
   token: z.string().min(1).max(512),
-  password: z.string().min(8).max(128),
+  password: newPasswordSchema,
 });
 
 @Public()
