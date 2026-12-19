@@ -143,6 +143,12 @@ export class AuthController {
       result.refreshToken,
       result.expiresIn,
     );
+    response.setHeader(
+      'Server-Timing',
+      Object.entries(result.timings)
+        .map(([name, duration]) => `${name};dur=${duration.toFixed(1)}`)
+        .join(', '),
+    );
     return { user: result.user };
   }
 
