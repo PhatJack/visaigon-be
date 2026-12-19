@@ -4,6 +4,7 @@ import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetRepository } from './password-reset.repository.js';
 import { PasswordRecoveryService } from './password-reset.service.js';
 import { ResendMailTransport } from './resend-mail.transport.js';
+import { PasswordHashService } from './password-hash.service.js';
 
 @Module({
   imports: [
@@ -14,6 +15,6 @@ import { ResendMailTransport } from './resend-mail.transport.js';
     }),
   ],
   controllers: [PasswordResetController],
-  providers: [PasswordRecoveryService, PasswordResetRepository],
+  providers: [PasswordHashService, PasswordRecoveryService, PasswordResetRepository],
 })
 export class PasswordResetModule {}

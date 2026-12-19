@@ -117,8 +117,10 @@ export class UsersRepository {
     return user ?? null;
   }
 
-  async updatePasswordHash(id: string, passwordHash: string) {
-    await this.db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  async updatePasswordHash(id: string, passwordHash: string, previousHash: string) {
+    await this.db.update(users).set({ passwordHash }).where(
+      and(eq(users.id, id), eq(users.passwordHash, previousHash)),
+    );
   }
 
   async create(input: {

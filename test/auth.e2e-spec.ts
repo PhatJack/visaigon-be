@@ -46,9 +46,9 @@ describe('Auth flow (e2e)', () => {
     async findCredentials(email: string) {
       return records.get(email) ?? null;
     },
-    async updatePasswordHash(id: string, passwordHash: string) {
+    async updatePasswordHash(id: string, passwordHash: string, previousHash: string) {
       const found = [...records.values()].find((user) => user.id === id);
-      if (found) found.passwordHash = passwordHash;
+      if (found?.passwordHash === previousHash) found.passwordHash = passwordHash;
     },
     async findById(id: string) {
       const user = [...records.values()].find((record) => record.id === id);
@@ -128,6 +128,7 @@ describe('Auth flow (e2e)', () => {
       .send({ email: 'reader@example.com', password: 'correct-horse-battery' })
       .expect(200);
     const signInCookies = signIn.headers['set-cookie'] as unknown as string[];
+    expect(records.get('reader@example.com')?.passwordHash).toMatch(/^\$2b\$12\$/);
     const timings = Object.fromEntries(
       (signIn.headers['server-timing'] as string).split(', ').map((metric) => {
         const [name, duration] = metric.split(';dur=');
@@ -262,6 +263,37 @@ describe('Auth flow (e2e)', () => {
         expect(body.code).toBe('AUTH_REFRESH_TOKEN_INVALID');
       });
   });
+  it('migrates legacy passwords on sign in while preserving passwords above the bcrypt limit', async () => {
+    for (const [email, password] of [
+      ['legacy@example.com', 'legacy-password'],
+      ['legacy-long@example.com', 'é'.repeat(40)],
+    ]) {
+      const previousHash = await hasher.hash(password);
+      const user = {
+        ...records.get('reader@example.com'),
+        id: email,
+        email,
+        passwordHash: previousHash,
+      };
+      records.set(email, user);
+      await request(app.getHttpServer())
+        .post('/v1/auth/sign-in')
+        .send({ email, password })
+        .expect(200);
+      if (email === 'legacy@example.com') expect(user.passwordHash).toMatch(/^\$2b\$12\$/);
+      else expect(user.passwordHash).toBe(previousHash);
+      await request(app.getHttpServer())
+        .post('/v1/auth/sign-in')
+        .send({ email, password })
+        .expect(200);
+    }
+    await request(app.getHttpServer())
+      .post('/v1/auth/register')
+      .send({ email: 'too-long@example.com', password: 'é'.repeat(37) })
+      .expect(400);
+    expect(records.has('too-long@example.com')).toBe(false);
+  });
+
   it('refreshes using the browser cookie path under v1', async () => {
     const agent = request.agent(app.getHttpServer());
     await agent.post('/v1/auth/sign-in')

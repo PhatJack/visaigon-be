@@ -5,7 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PasswordHasher } from '@nestjs/authentication';
+import { PasswordHashService } from './password-hash.service.js';
 import { html, Mailer } from '@nestjs/mail';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -19,7 +19,7 @@ export class PasswordRecoveryService {
 
   constructor(
     private readonly accounts: PasswordResetRepository,
-    private readonly passwords: PasswordHasher,
+    private readonly passwords: PasswordHashService,
     private readonly config: ConfigService,
     private readonly mailer: Mailer,
   ) {}

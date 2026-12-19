@@ -7,10 +7,11 @@ import { DrizzleRefreshTokenStore } from './drizzle-refresh-token.store.js';
 import { GoogleAuthService } from './google-auth.service.js';
 import { GoogleIdentitiesRepository } from './google-identities.repository.js';
 import { PasswordResetModule } from './password-reset.module.js';
+import { PasswordHashService } from './password-hash.service.js';
 
 @Module({
   imports: [UsersModule, PasswordResetModule],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthProvider, DrizzleRefreshTokenStore, GoogleAuthService, GoogleIdentitiesRepository],
+  providers: [PasswordHashService, AuthService, JwtAuthProvider, DrizzleRefreshTokenStore, GoogleAuthService, GoogleIdentitiesRepository],
 })
 export class AuthModule {}
