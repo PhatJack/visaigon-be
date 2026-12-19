@@ -3,11 +3,13 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { API_PREFIX } from './common/api-prefix.js';
+import { serverTiming } from './common/response/server-timing.middleware.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+  app.use(serverTiming);
   app.setGlobalPrefix(API_PREFIX);
   const corsOrigins = (process.env.CORS_ORIGINS ?? process.env.APP_URL ?? 'http://localhost:3000')
     .split(',')

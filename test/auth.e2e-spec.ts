@@ -14,6 +14,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AuthModule } from '../src/auth/auth.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
+import { serverTiming } from '../src/common/response/server-timing.middleware.js';
 import { DrizzleRefreshTokenStore } from '../src/auth/drizzle-refresh-token.store.js';
 import { UsersRepository } from '../src/users/users.repository.js';
 import { GoogleIdentitiesRepository } from '../src/auth/google-identities.repository.js';
@@ -97,6 +98,7 @@ describe('Auth flow (e2e)', () => {
       .get(AuthenticationStorage)
       .registerSource({ refreshTokens: refreshTokenStore });
     app = module.createNestApplication();
+    app.use(serverTiming);
     app.setGlobalPrefix(API_PREFIX);
     app.useGlobalFilters(new ApiExceptionFilter());
     app.useGlobalPipes(new StandardSchemaValidationPipe());
@@ -126,6 +128,19 @@ describe('Auth flow (e2e)', () => {
       .send({ email: 'reader@example.com', password: 'correct-horse-battery' })
       .expect(200);
     const signInCookies = signIn.headers['set-cookie'] as unknown as string[];
+    const timings = Object.fromEntries(
+      (signIn.headers['server-timing'] as string).split(', ').map((metric) => {
+        const [name, duration] = metric.split(';dur=');
+        return [name, Number(duration)];
+      }),
+    );
+    expect(Object.keys(timings)).toEqual([
+      'auth_lookup', 'auth_verify', 'auth_rehash', 'auth_issue', 'auth_total', 'app_total',
+    ]);
+    expect(Object.values(timings).every((duration) => Number.isFinite(duration) && duration >= 0)).toBe(true);
+    expect(timings.auth_total).toBeGreaterThanOrEqual(timings.auth_verify);
+    expect(timings.app_total).toBeGreaterThanOrEqual(timings.auth_total);
+    expect(signIn.body.timings).toBeUndefined();
     const accessTokenCookie = signInCookies
       .find((cookie) => cookie.startsWith('adt_access_token='))
       ?.split(';')[0];
@@ -221,9 +236,16 @@ describe('Auth flow (e2e)', () => {
       .post('/v1/auth/sign-in')
       .send({ email: 'reader@example.com', password: 'wrong-password' })
       .expect(401)
-      .expect(({ body }) => {
+      .expect(({ body, headers }) => {
         expect(body.code).toBe('AUTH_INVALID_CREDENTIALS');
+        expect(headers['server-timing']).toMatch(/^app_total;dur=\d+\.\d$/);
       });
+
+    await request(app.getHttpServer())
+      .post('/v1/auth/sign-in')
+      .send({ email: 'unknown@example.com', password: 'wrong-password' })
+      .expect(401)
+      .expect(({ headers }) => expect(headers['server-timing']).toMatch(/^app_total;dur=\d+\.\d$/));
 
     await request(app.getHttpServer())
       .post('/v1/auth/refresh')

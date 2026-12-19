@@ -40,11 +40,14 @@ export class AuthService {
   }
 
   async signIn(input: { email: string; password: string }) {
+    const startedAt = performance.now();
     const found = await this.users.findCredentials(input.email);
+    const lookupAt = performance.now();
     const valid = await this.passwords.verify(
       input.password,
       found?.passwordHash,
     );
+    const verifiedAt = performance.now();
     if (!valid || !found) {
       throw new UnauthorizedException({
         code: 'AUTH_INVALID_CREDENTIALS',
@@ -59,10 +62,20 @@ export class AuthService {
       );
     }
 
+    const rehashedAt = performance.now();
     const { passwordHash: _passwordHash, ...user } = found;
+    const tokens = await this.tokens.issue(user.id, { method: 'password' });
+    const issuedAt = performance.now();
     return {
       user,
-      ...(await this.tokens.issue(user.id, { method: 'password' })),
+      ...tokens,
+      timings: {
+        auth_lookup: lookupAt - startedAt,
+        auth_verify: verifiedAt - lookupAt,
+        auth_rehash: rehashedAt - verifiedAt,
+        auth_issue: issuedAt - rehashedAt,
+        auth_total: issuedAt - startedAt,
+      },
     };
   }
 
