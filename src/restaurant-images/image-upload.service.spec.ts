@@ -3,7 +3,6 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import type { StorageDisk } from '@nestjs/storage';
-import sharp from 'sharp';
 import {
   ImageUploadService,
   type ImageUpload,
@@ -20,85 +19,114 @@ describe('ImageUploadService', () => {
   const file = (buffer: Buffer): ImageUpload => ({
     buffer,
     fieldname: 'image',
-    originalname: 'untrusted.jpg',
+    originalname: 'photo.webp',
     encoding: '7bit',
-    mimetype: 'image/jpeg',
+    mimetype: 'image/webp',
   });
-  const image = () =>
-    sharp({
-      create: { width: 12, height: 8, channels: 4, background: '#ff000080' },
-    });
+  const webp = Buffer.from(
+    'UklGRhwAAABXRUJQVlA4TA8AAAAvC8ABAAcQ/Y/+ByKi/wEA',
+    'base64',
+  );
 
   beforeEach(() => vi.clearAllMocks());
 
-  it.each(['jpeg', 'png'] as const)(
-    'stores actual %s bytes as WebP with matching metadata',
-    async (format) => {
-      const result = await service.store(
-        file(await image().toFormat(format).toBuffer()),
-      );
-      const [key, buffer, options] = photos.put.mock.calls[0] as unknown as [
-        string,
-        Buffer,
-        object,
-      ];
-      expect(key).toMatch(/^[\da-f-]+\.webp$/);
-      expect(await sharp(buffer).metadata()).toMatchObject({
-        format: 'webp',
-        width: 12,
-        height: 8,
+  it.each([
+    webp,
+    Buffer.from(
+      'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoMAAgAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=',
+      'base64',
+    ),
+    Buffer.from(
+      'UklGRmAAAABXRUJQVlA4WAoAAAAQAAAACwAABwAAQUxQSAoAAAABB1DAiAhERP8DVlA4IDAAAADQAQCdASoMAAgAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=',
+      'base64',
+    ),
+  ])('stores valid WebP bytes and metadata', async (buffer) => {
+    const result = await service.store(file(buffer));
+    expect(result.key).toMatch(/^[\da-f-]+\/photo\.webp$/);
+    expect(photos.put.mock.calls[0][1]).toBe(buffer);
+    expect(photos.put).toHaveBeenCalledWith(result.key, buffer, {
+      contentType: 'image/webp',
+      cacheControl: 'public, max-age=7776000, immutable',
+    });
+    expect(result).toMatchObject({
+      contentType: 'image/webp',
+      size: buffer.length,
+    });
+  });
+  it('preserves upload filenames and isolates files with the same name', async () => {
+    const upload = { ...file(webp), originalname: 'Ảnh quán #1.webp' };
+    const [stored, duplicate] = await Promise.all([
+      service.store(upload, 'categories'),
+      service.store(upload, 'categories'),
+    ]);
+    expect(stored.key).toMatch(/^categories\/[\da-f-]+\/Ảnh quán #1\.webp$/);
+    expect(duplicate.key).toMatch(/^categories\/[\da-f-]+\/Ảnh quán #1\.webp$/);
+    expect(duplicate.key).not.toBe(stored.key);
+    expect(photos.put.mock.calls[0][0]).toBe(stored.key);
+  });
+
+  it.each([
+    [
+      'jpg',
+      'image/jpeg',
+      '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AT//Z',
+    ],
+    [
+      'png',
+      'image/png',
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR42mNsYmBiYAAAApwAhgpxcTUAAAAASUVORK5CYII=',
+    ],
+  ])(
+    'stores original %s bytes with the detected content type',
+    async (extension, contentType, data) => {
+      const buffer = Buffer.from(data, 'base64');
+      const result = await service.store({
+        ...file(buffer),
+        originalname: `photo.${extension}`,
       });
-      expect(options).toMatchObject({
-        contentType: 'image/webp',
-        cacheControl: 'public, max-age=31536000, immutable',
-      });
+      expect(result.key.endsWith(`.${extension}`)).toBe(true);
       expect(result).toMatchObject({
-        key,
-        contentType: 'image/webp',
+        mimetype: contentType,
+        contentType,
         size: buffer.length,
       });
+      expect(photos.put.mock.calls[0][1]).toBe(buffer);
+      expect(photos.put).toHaveBeenCalledWith(
+        result.key,
+        buffer,
+        expect.objectContaining({ contentType }),
+      );
     },
   );
 
-  it('preserves existing WebP bytes', async () => {
-    const buffer = await image().webp().toBuffer();
-    await service.store(file(buffer));
-    expect(photos.put.mock.calls[0][1]).toBe(buffer);
-  });
-  it('stores category images under the categories folder', async () => {
-    const buffer = await image().png().toBuffer();
-    const stored = await service.store(file(buffer), 'categories');
-    expect(stored.key).toMatch(/^categories\/[\da-f-]+\.webp$/);
-    expect(photos.put.mock.calls[0][0]).toBe(stored.key);
-    expect((await sharp(photos.put.mock.calls[0][1]).metadata()).format).toBe(
-      'webp',
+  it('rejects images exceeding the pixel limit without decoding them', async () => {
+    const buffer = Buffer.from(webp);
+    buffer.writeUInt32LE(8191 | (8191 << 14), 21);
+    await expect(service.store(file(buffer))).rejects.toThrow(
+      BadRequestException,
     );
-  });
-
-  it('auto-orients JPEG images before conversion', async () => {
-    const buffer = await image()
-      .jpeg()
-      .withMetadata({ orientation: 6 })
-      .toBuffer();
-    await service.store(file(buffer));
-    expect(await sharp(photos.put.mock.calls[0][1]).metadata()).toMatchObject({
-      width: 8,
-      height: 12,
-    });
+    expect(photos.put).not.toHaveBeenCalled();
   });
 
   it('rejects unsupported image bytes regardless of declared MIME type', async () => {
     await expect(
-      service.store(file(await image().gif().toBuffer())),
+      service.store(
+        file(
+          Buffer.from(
+            'R0lGODdhAgACAIEAAIKCggAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7',
+            'base64',
+          ),
+        ),
+      ),
     ).rejects.toThrow(UnsupportedMediaTypeException);
     expect(photos.put).not.toHaveBeenCalled();
   });
 
   it('rejects missing or corrupt images before writing', async () => {
     await expect(service.store(undefined)).rejects.toThrow(BadRequestException);
-    await expect(
-      service.store(file(Buffer.from('not an image'))),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.store(file(webp.subarray(0, -1)))).rejects.toThrow(
+      BadRequestException,
+    );
     expect(photos.put).not.toHaveBeenCalled();
   });
 });

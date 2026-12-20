@@ -6,9 +6,7 @@ import { AuthenticationModule, TokenService } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
-import sharp from 'sharp';
 import { LocalDisk, StorageModule } from '@nestjs/storage';
 import { LocalPhotosController } from '../src/restaurant-images/restaurant-images.controller.js';
 import type { App } from 'supertest/types.js';
@@ -17,6 +15,10 @@ import { UsersRepository } from '../src/users/users.repository.js';
 import { UsersModule } from '../src/users/users.module.js';
 import { CategoriesModule } from '../src/categories/categories.module.js';
 import { CategoriesRepository } from '../src/categories/categories.repository.js';
+const webp = Buffer.from(
+  'UklGRhwAAABXRUJQVlA4TA8AAAAvC8ABAAcQ/Y/+ByKi/wEA',
+  'base64',
+);
 const adminId = 'd51e62ef-6967-493e-b0af-a92ad08805d7',
   userId = 'd51e62ef-6967-493e-b0af-a92ad08805d8',
   itemId = 'd51e62ef-6967-493e-b0af-a92ad08805d9';
@@ -122,14 +124,14 @@ describe('Category authorization', () => {
         { id: itemId, label: 'Phở', slug: 'pho', type: 'DISH', image: null },
       ]);
   });
-  it('serves nested category image URLs when using local storage', async () => {
-    const buffer = await sharp({
-      create: { width: 2, height: 2, channels: 3, background: '#ff0000' },
-    })
-      .webp()
-      .toBuffer();
+  it.each([
+    'categories/photo.webp',
+    'categories/776cc197-fd42-4a56-bf59-b8c5e4b5b127/Ảnh quán #1.webp',
+    '776cc197-fd42-4a56-bf59-b8c5e4b5b127/Ảnh quán #1.webp',
+  ])('serves the local image at %s', async (key) => {
+    const buffer = webp;
     const get = vi.spyOn(photos, 'get').mockResolvedValueOnce({
-      key: 'categories/photo.webp',
+      key,
       size: buffer.length,
       contentType: 'image/webp',
       lastModified: new Date(),
@@ -138,11 +140,11 @@ describe('Category authorization', () => {
     });
     try {
       const response = await request(app.getHttpServer())
-        .get('/photos/categories/photo.webp')
+        .get(`/photos/${key.split('/').map(encodeURIComponent).join('/')}`)
         .expect(200)
         .expect('Content-Type', /image\/webp/);
       expect(response.body).toEqual(buffer);
-      expect(get.mock.calls[0][0]).toBe('categories/photo.webp');
+      expect(get.mock.calls[0][0]).toBe(key);
     } finally {
       get.mockRestore();
     }
@@ -188,24 +190,22 @@ describe('Category authorization', () => {
       .post('/admin/categories/image')
       .set('Authorization', `Bearer ${user}`)
       .expect(403);
-    const buffer = await sharp(randomBytes(1000 * 1000 * 3), {
-      raw: { width: 1000, height: 1000, channels: 3 },
-    })
-      .png()
-      .toBuffer();
-    expect(buffer.length).toBeGreaterThan(2 * 1024 * 1024);
+    const buffer = Buffer.concat([webp, Buffer.alloc(2 * 1024 * 1024 + 8)]);
+    buffer.writeUInt32LE(buffer.length - 8, 4);
+    buffer.write('JUNK', webp.length);
+    buffer.writeUInt32LE(2 * 1024 * 1024, webp.length + 4);
     await request(app.getHttpServer())
       .post('/admin/categories/image')
       .set('Authorization', `Bearer ${admin}`)
-      .attach('image', buffer, 'category.png')
+      .attach('image', buffer, 'Ảnh quán #1.webp')
       .expect(201)
       .expect(({ body }) =>
-        expect(body.imageUrl).toMatch(
-          /^https:\/\/photos\.example\/categories\/[\da-f-]+\.webp$/,
+        expect(decodeURIComponent(body.imageUrl)).toMatch(
+          /^https:\/\/photos\.example\/categories\/[\da-f-]+\/Ảnh quán #1\.webp$/,
         ),
       );
     const stored = put.mock.calls.at(-1)![1] as Buffer;
-    expect((await sharp(stored).metadata()).format).toBe('webp');
+    expect(stored.equals(buffer)).toBe(true);
   });
   it('requires admin for managing and assigning categories', async () => {
     await request(app.getHttpServer()).get('/admin/categories').expect(401);

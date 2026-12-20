@@ -48,12 +48,19 @@ export class RestaurantImagesController {
     schema: {
       type: 'object',
       required: ['image'],
-      properties: { image: { type: 'string', format: 'binary' } },
+      properties: {
+        image: {
+          type: 'string',
+          format: 'binary',
+          description: 'Ảnh JPEG, PNG hoặc WebP, tối đa 5 MB.',
+        },
+      },
     },
   })
   @ApiOperation({ summary: 'Tải ảnh thực đơn lên trước khi lưu nhà hàng' })
   @UseInterceptors(
     FileInterceptor('image', {
+      defParamCharset: 'utf8',
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     }),
   )
@@ -92,10 +99,11 @@ export class RestaurantImagesController {
   @ApiOperation({
     summary: 'Tải ảnh nhà hàng lên',
     description:
-      'Dành cho admin; nhận ảnh JPEG, PNG hoặc WebP tối đa 5 MB, lưu dưới dạng WebP trên R2 và lưu metadata ảnh cho nhà hàng.',
+      'Dành cho admin; nhận ảnh JPEG, PNG hoặc WebP tối đa 5 MB, giữ nguyên định dạng khi lưu lên R2.',
   })
   @UseInterceptors(
     FileInterceptor('image', {
+      defParamCharset: 'utf8',
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     }),
   )
@@ -115,25 +123,31 @@ export class RestaurantImagesController {
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
 
-  @Get('categories/:key')
+  @Get(['categories/:key', 'categories/:uploadId/:key'])
   serveCategory(
     @Param('key') key: string,
+    @Param('uploadId', new ParseUUIDPipe({ optional: true, version: '4' }))
+    uploadId: string | undefined,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.serve(`categories/${key}`, req, res);
+    const path = ['categories', uploadId, key].filter(Boolean).join('/');
+    return serveFile(this.photos, path, { req, res, disposition: 'inline' });
   }
 
-  @Get(':key')
+  @Get([':key', ':uploadId/:key'])
   @ApiOperation({
     summary: 'Xem ảnh theo khóa lưu trữ',
     description: 'Trả về nội dung ảnh công khai từ kho lưu trữ bằng khóa ảnh.',
   })
   serve(
     @Param('key') key: string,
+    @Param('uploadId', new ParseUUIDPipe({ optional: true, version: '4' }))
+    uploadId: string | undefined,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return serveFile(this.photos, key, { req, res, disposition: 'inline' });
+    const path = uploadId ? `${uploadId}/${key}` : key;
+    return serveFile(this.photos, path, { req, res, disposition: 'inline' });
   }
 }

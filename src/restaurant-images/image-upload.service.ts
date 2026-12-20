@@ -5,7 +5,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { InjectDisk, StorageDisk, type StoredUpload } from '@nestjs/storage';
-import sharp from 'sharp';
+import { imageSize } from 'image-size';
 
 export interface ImageUpload {
   fieldname: string;
@@ -27,44 +27,56 @@ export class ImageUploadService {
       throw new BadRequestException('Attach an image using the "image" field');
     }
 
-    let buffer: Buffer;
+    const { buffer, originalname: filename } = file;
+    if (
+      !filename.trim() ||
+      /[<>:"/\\|?*]|\p{Cc}/u.test(filename) ||
+      /[. ]$/.test(filename) ||
+      Buffer.byteLength(filename, 'utf8') > 255
+    ) {
+      throw new BadRequestException('Invalid image filename');
+    }
+    // ponytail: Read image headers and dimensions without decoding pixels.
+    let info: ReturnType<typeof imageSize>;
     try {
-      const image = sharp(file.buffer, { limitInputPixels: 40_000_000 });
-      const { format } = await image.metadata();
-      if (!['jpeg', 'png', 'webp'].includes(format ?? '')) {
-        throw new UnsupportedMediaTypeException(
-          'Only JPEG, PNG and WebP images are allowed',
-        );
-      }
-
-      // Decode WebP to validate it, but store its original bytes without re-encoding.
-      if (format === 'webp') {
-        await image.stats();
-        buffer = file.buffer;
-      } else {
-        buffer = await image.rotate().webp({ quality: 85 }).toBuffer();
-      }
-    } catch (error) {
-      if (error instanceof UnsupportedMediaTypeException) throw error;
-      throw new BadRequestException('Invalid or unsupported image');
+      info = imageSize(buffer);
+    } catch {
+      throw new BadRequestException('Invalid image');
     }
 
-    const filename = `${randomUUID()}.webp`;
-    const key = folder ? `${folder}/${filename}` : filename;
+    const { type, width, height } = info;
+    if (type !== 'jpg' && type !== 'png' && type !== 'webp') {
+      throw new UnsupportedMediaTypeException(
+        'Only JPEG, PNG and WebP images are allowed',
+      );
+    }
+    if (
+      width <= 0 ||
+      height <= 0 ||
+      width * height > 40_000_000 ||
+      (type === 'webp' && buffer.readUInt32LE(4) + 8 !== buffer.length)
+    ) {
+      throw new BadRequestException(
+        'Invalid image or image exceeds 40 megapixels',
+      );
+    }
+
+    const contentType = type === 'jpg' ? 'image/jpeg' : `image/${type}`;
+    const key = [folder, randomUUID(), filename].filter(Boolean).join('/');
     const result = await this.photos.put(key, buffer, {
-      contentType: 'image/webp',
-      cacheControl: 'public, max-age=31536000, immutable',
+      contentType,
+      cacheControl: 'public, max-age=7776000, immutable',
     });
 
     return {
       fieldname: file.fieldname,
       originalname: file.originalname,
       encoding: file.encoding,
-      mimetype: file.mimetype,
+      mimetype: contentType,
       key,
       disk: 'photos',
       size: result.size,
-      contentType: 'image/webp',
+      contentType,
       etag: result.etag,
     };
   }
