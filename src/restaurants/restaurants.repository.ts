@@ -4,6 +4,7 @@ import {
   and,
   asc,
   count,
+  desc,
   eq,
   getTableColumns,
   gt,
@@ -63,7 +64,7 @@ export class RestaurantsRepository {
         .select(this.restaurantWithCoverImage())
         .from(restaurants)
         .where(where)
-        .orderBy(asc(restaurants.id))
+        .orderBy(desc(restaurants.updatedAt), asc(restaurants.id))
         .limit(limit)
         .offset((page - 1) * limit),
       this.db.select({ total: count() }).from(restaurants).where(where),

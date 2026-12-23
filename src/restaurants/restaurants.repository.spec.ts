@@ -23,6 +23,19 @@ function createQueryBuilder<T>(result: T, terminal: 'where' | 'offset') {
   return builder;
 }
 
+describe('RestaurantsRepository.listAdminPage', () => {
+  it('orders by most recently updated before paginating, with a stable ID tie-breaker', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const repository = new RestaurantsRepository(drizzle({ query } as never));
+
+    await repository.listAdminPage(2, 10, '', 'all');
+
+    expect(query.mock.calls[0][0].text).toMatch(
+      /order by "restaurants"\."updated_at" desc, "restaurants"\."id" asc limit \$\d+ offset \$\d+/i,
+    );
+  });
+});
+
 describe('RestaurantsRepository.listPaginated', () => {
   it('builds a correlated cover image query with a stable fallback order', () => {
     const repository = new RestaurantsRepository(drizzle.mock());
