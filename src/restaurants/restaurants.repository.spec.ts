@@ -51,7 +51,14 @@ describe('RestaurantsRepository.listPaginated', () => {
     expect(sql).toMatch(/limit \$1\)/i);
   });
 
-  it('uses offset pagination and the same published filter for list and count', async () => {
+  it.each([
+    { mode: 'without coordinates', coordinates: {}, distanceFields: [] },
+    {
+      mode: 'with coordinates',
+      coordinates: { latitude: 10.7769, longitude: 106.6983 },
+      distanceFields: ['distanceKm'],
+    },
+  ])('selects the public list fields and paginates $mode', async ({ coordinates, distanceFields }) => {
     const items = [];
     const coverQuery = createQueryBuilder([], 'offset');
     const listQuery = createQueryBuilder(items, 'offset');
@@ -65,10 +72,16 @@ describe('RestaurantsRepository.listPaginated', () => {
     };
     const repository = new RestaurantsRepository(db as never);
 
-    await expect(repository.listPaginated(4, 10)).resolves.toEqual({
+    const query = restaurantListSchema.parse({ page: 4, limit: 10, ...coordinates });
+    await expect(repository.listPaginated(4, 10, query)).resolves.toEqual({
       items,
       total: 23,
     });
+
+    expect(Object.keys(db.select.mock.calls[1][0])).toEqual([
+      'id', 'name', 'slug', 'description', 'address', 'minPrice', 'maxPrice',
+      'latitude', 'longitude', 'coverImageUrl', ...distanceFields,
+    ]);
 
     expect(listQuery.limit).toHaveBeenCalledWith(10);
     expect(listQuery.offset).toHaveBeenCalledWith(30);

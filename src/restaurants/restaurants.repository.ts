@@ -127,11 +127,21 @@ export class RestaurantsRepository {
       );
     const where = and(...conditions);
     const offset = (page - 1) * limit;
+    const { coverImageUrl } = this.restaurantWithCoverImage();
 
     const [items, [countResult]] = await Promise.all([
       this.db
         .select({
-          ...this.restaurantWithCoverImage(),
+          id: restaurants.id,
+          name: restaurants.name,
+          slug: restaurants.slug,
+          description: restaurants.description,
+          address: restaurants.address,
+          minPrice: restaurants.minPrice,
+          maxPrice: restaurants.maxPrice,
+          latitude: restaurants.latitude,
+          longitude: restaurants.longitude,
+          coverImageUrl,
           ...(distance ? { distanceKm: distance } : {}),
         })
         .from(restaurants)
