@@ -1,4 +1,4 @@
-import type { Restaurant, catalog, categories } from '../db/schema.js';
+import type { catalog, categories } from '../db/schema.js';
 
 export type RestaurantExtras = {
   tags: Pick<typeof catalog.$inferSelect, 'id' | 'label' | 'icon'>[];
@@ -12,8 +12,4 @@ export type RestaurantExtras = {
 export type RestaurantSitemapItem = {
   slug: string;
   updatedAt: string;
-};
-
-export type RestaurantWithCoverImage = Restaurant & {
-  coverImageUrl: string | null;
 };

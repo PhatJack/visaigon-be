@@ -4,13 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createPaginatedResponse } from '../common/pagination/pagination.utils.js';
-import type { PaginatedResponse } from '../common/pagination/pagination.types.js';
 import { RestaurantsRepository } from './restaurants.repository.js';
 import { InjectDisk, StorageDisk } from '@nestjs/storage';
-import type {
-  RestaurantSitemapItem,
-  RestaurantWithCoverImage,
-} from './restaurants.types.js';
+import type { RestaurantSitemapItem } from './restaurants.types.js';
 import type {
   CreateRestaurant,
   RestaurantAdminListQuery,
@@ -40,9 +36,7 @@ export class RestaurantsService {
     return createPaginatedResponse(items, query.page, query.limit, total);
   }
 
-  async listPaginated(
-    query: RestaurantListQuery,
-  ): Promise<PaginatedResponse<RestaurantWithCoverImage>> {
+  async listPaginated(query: RestaurantListQuery) {
     const { items, total } = await this.restaurants.listPaginated(
       query.page,
       query.limit,
