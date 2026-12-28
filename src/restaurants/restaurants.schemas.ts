@@ -55,6 +55,7 @@ const fields = {
     .nullable(),
   phone: z.string().max(50).nullable(),
   website: z.url().nullable(),
+  hasMichelinStar: z.boolean().optional(),
   isPublished: z.boolean(),
 };
 

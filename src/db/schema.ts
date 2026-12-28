@@ -46,6 +46,7 @@ export const restaurants = pgTable(
     longitude: numeric({ precision: 10, scale: 7 }),
     phone: text(),
     website: text(),
+    hasMichelinStar: boolean('has_michelin_star').notNull().default(false),
     isPublished: boolean('is_published').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

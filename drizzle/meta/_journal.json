@@ -169,6 +169,13 @@
       "when": 1797473929156,
       "tag": "0023_category_type",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798349809474,
+      "tag": "0024_restaurant_michelin_star",
+      "breakpoints": true
     }
   ]
 }

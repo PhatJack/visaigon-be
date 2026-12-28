@@ -88,6 +88,16 @@ describe('restaurant creation with catalog items', () => {
     expect(updateRestaurantSchema.safeParse({}).success).toBe(false);
   });
 
+  it('accepts an optional boolean Michelin flag and passes it to the restaurant insert', async () => {
+    const { repository, insertRestaurant } = setup([]);
+    const starred = { ...input, hasMichelinStar: true };
+    await repository.create(createRestaurantSchema.parse(starred));
+    expect(insertRestaurant).toHaveBeenCalledWith(starred);
+    expect(createRestaurantSchema.parse(input)).toEqual(input);
+    expect(updateRestaurantSchema.parse({ hasMichelinStar: false })).toEqual({ hasMichelinStar: false });
+    expect(updateRestaurantSchema.safeParse({ hasMichelinStar: 'true' }).success).toBe(false);
+  });
+
   it('saves menu items under the new restaurant without putting them in restaurant columns', async () => {
     const { repository, tx, links, insertRestaurant } = setup([]);
     await repository.create({
