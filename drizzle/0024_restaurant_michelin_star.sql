@@ -1,0 +1,1 @@
+ALTER TABLE "restaurants" ADD COLUMN "has_michelin_star" boolean DEFAULT false NOT NULL;
