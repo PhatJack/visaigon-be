@@ -22,6 +22,7 @@ export class ImageUploadService {
   async store(
     file: ImageUpload | undefined,
     folder = '',
+    uploadIdPlacement: 'directory' | 'filename' = 'directory',
   ): Promise<StoredUpload> {
     if (!file) {
       throw new BadRequestException('Attach an image using the "image" field');
@@ -62,7 +63,16 @@ export class ImageUploadService {
     }
 
     const contentType = type === 'jpg' ? 'image/jpeg' : `image/${type}`;
-    const key = [folder, randomUUID(), filename].filter(Boolean).join('/');
+    const uploadId = randomUUID();
+    const prefixedFilename = `${uploadId}-${filename}`;
+    // ponytail: Use the detected extension when prefixing would exceed a local filename limit.
+    const destination =
+      uploadIdPlacement === 'directory'
+        ? `${uploadId}/${filename}`
+        : Buffer.byteLength(prefixedFilename, 'utf8') <= 255
+          ? prefixedFilename
+          : `${uploadId}.${type}`;
+    const key = [folder, destination].filter(Boolean).join('/');
     const result = await this.photos.put(key, buffer, {
       contentType,
       cacheControl: 'public, max-age=7776000, immutable',

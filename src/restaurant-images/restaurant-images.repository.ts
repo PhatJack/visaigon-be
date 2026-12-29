@@ -8,13 +8,13 @@ import { restaurantImages, restaurants } from '../db/schema.js';
 export class RestaurantImagesRepository {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  async restaurantExists(id: string) {
+  async findRestaurantSlug(id: string) {
     const [restaurant] = await this.db
-      .select({ id: restaurants.id })
+      .select({ slug: restaurants.slug })
       .from(restaurants)
       .where(eq(restaurants.id, id))
       .limit(1);
-    return !!restaurant;
+    return restaurant?.slug;
   }
 
   async publishedRestaurantExists(id: string) {
@@ -39,8 +39,18 @@ export class RestaurantImagesRepository {
       })
       .from(restaurantImages)
       .innerJoin(restaurants, eq(restaurantImages.restaurantId, restaurants.id))
-      .where(and(eq(restaurantImages.restaurantId, restaurantId), eq(restaurants.isPublished, true)))
-      .orderBy(desc(restaurantImages.isCover), asc(restaurantImages.sortOrder), asc(restaurantImages.createdAt), asc(restaurantImages.id));
+      .where(
+        and(
+          eq(restaurantImages.restaurantId, restaurantId),
+          eq(restaurants.isPublished, true),
+        ),
+      )
+      .orderBy(
+        desc(restaurantImages.isCover),
+        asc(restaurantImages.sortOrder),
+        asc(restaurantImages.createdAt),
+        asc(restaurantImages.id),
+      );
   }
 
   async create(values: typeof restaurantImages.$inferInsert) {

@@ -1,5 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDisk, StorageDisk, type StoredUpload } from '@nestjs/storage';
+import { createRestaurantSchema } from '../restaurants/restaurants.schemas.js';
 import { RestaurantImagesRepository } from './restaurant-images.repository.js';
 
 @Injectable()
@@ -16,12 +21,20 @@ export class RestaurantImagesService {
     return this.images.listPublished(restaurantId);
   }
 
+  async uploadFolder(restaurantId: string) {
+    const slug = await this.images.findRestaurantSlug(restaurantId);
+    if (slug === undefined) throw new NotFoundException('Restaurant not found');
+    if (
+      !createRestaurantSchema.shape.slug.safeParse(slug).success ||
+      slug !== slug.trim()
+    ) {
+      throw new BadRequestException('Invalid restaurant slug');
+    }
+    return `restaurants/${slug}`;
+  }
+
   async add(restaurantId: string, file: StoredUpload) {
     try {
-      if (!(await this.images.restaurantExists(restaurantId))) {
-        throw new NotFoundException('Restaurant not found');
-      }
-
       const image = await this.images.create({
         restaurantId,
         storageKey: file.key,
