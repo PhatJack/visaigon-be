@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
@@ -28,6 +29,7 @@ import {
   type ImageUpload,
 } from './image-upload.service.js';
 import { SkipResponseEnvelope } from '../common/response/response-envelope.interceptor.js';
+import { createRestaurantSchema } from '../restaurants/restaurants.schemas.js';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
@@ -40,7 +42,7 @@ export class RestaurantImagesController {
     private readonly uploads: ImageUploadService,
   ) {}
 
-  @Post('menu-image')
+  @Post(':restaurantId/menu-image')
   @Can(AdminPolicy, 'admin')
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
@@ -57,15 +59,19 @@ export class RestaurantImagesController {
       },
     },
   })
-  @ApiOperation({ summary: 'Tải ảnh thực đơn lên trước khi lưu nhà hàng' })
+  @ApiOperation({ summary: 'Tải ảnh thực đơn của nhà hàng' })
   @UseInterceptors(
     FileInterceptor('image', {
       defParamCharset: 'utf8',
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
     }),
   )
-  async uploadMenu(@UploadedFile() file: ImageUpload | undefined) {
-    const stored = await this.uploads.store(file);
+  async uploadMenu(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @UploadedFile() file: ImageUpload | undefined,
+  ) {
+    const folder = await this.images.uploadFolder(restaurantId);
+    const stored = await this.uploads.store(file, folder, 'filename');
     return { imageUrl: this.photos.url(stored.key) };
   }
 
@@ -111,7 +117,8 @@ export class RestaurantImagesController {
     @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
     @UploadedFile() file: ImageUpload | undefined,
   ) {
-    const stored = await this.uploads.store(file);
+    const folder = await this.images.uploadFolder(restaurantId);
+    const stored = await this.uploads.store(file, folder, 'filename');
     return this.images.add(restaurantId, stored);
   }
 }
@@ -122,6 +129,26 @@ export class RestaurantImagesController {
 @SkipResponseEnvelope()
 export class LocalPhotosController {
   constructor(@InjectDisk('photos') private readonly photos: StorageDisk) {}
+
+  @Get('restaurants/:slug/:key')
+  serveRestaurant(
+    @Param('slug') slug: string,
+    @Param('key') key: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (
+      !createRestaurantSchema.shape.slug.safeParse(slug).success ||
+      !/^[a-f0-9-]{36}[.-][^/\\]+$/u.test(key)
+    ) {
+      throw new NotFoundException();
+    }
+    return serveFile(this.photos, `restaurants/${slug}/${key}`, {
+      req,
+      res,
+      disposition: 'inline',
+    });
+  }
 
   @Get(['categories/:key', 'categories/:uploadId/:key'])
   serveCategory(

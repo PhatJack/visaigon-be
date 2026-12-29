@@ -65,6 +65,21 @@ describe('ImageUploadService', () => {
     expect(photos.put.mock.calls[0][0]).toBe(stored.key);
   });
 
+  it('writes duplicate names as distinct files directly inside the restaurant folder', async () => {
+    const folder = 'restaurants/quan-ngon';
+    const [photo, menu] = await Promise.all([
+      service.store(file(webp), folder, 'filename'),
+      service.store(file(webp), folder, 'filename'),
+    ]);
+    expect(photo.key).toMatch(
+      /^restaurants\/quan-ngon\/[\da-f-]{36}-photo\.webp$/,
+    );
+    expect(menu.key).toMatch(
+      /^restaurants\/quan-ngon\/[\da-f-]{36}-photo\.webp$/,
+    );
+    expect(photo.key).not.toEqual(menu.key);
+  });
+
   it.each([
     [
       'jpg',
